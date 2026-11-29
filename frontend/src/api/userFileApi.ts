@@ -5,7 +5,7 @@ export const userFileApi = {
   // L-14：同一导出端点收敛到 reportsApi 一处实现，统一返回 Blob，避免两套封装返回类型不一致。
   exportRiskPdf: (days = 90) => reportsApi.exportUserRiskPdf(days),
 
-  exportRiskData: (format: 'json' | 'csv' | 'pdf', days = 90) => dedupedGet('/user/risk/export', { params: { format, days }, responseType: 'blob' }),
+  exportRiskData: (format: 'json' | 'csv' | 'pdf', days = 90) => dedupedGet<Blob>('/user/risk/export', { params: { format, days }, responseType: 'blob' }),
 
   uploadFile: (formData: FormData, category?: string) => {
     const params = category ? { category } : {}

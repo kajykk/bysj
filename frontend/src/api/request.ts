@@ -403,7 +403,7 @@ const originalRequestMethod = request.request.bind(request)
  * 少量 request.delete() 调用回落 axios 原生快捷方法，DELETE 本就不参与去重，
  * 与"POST/PUT/PATCH 不去重"的设计哲学一致。
  */
-export function dedupedGet<T = any>(url: string, config?: DedupeShortcutConfig): Promise<AxiosResponse<T>> {
+export function dedupedGet<T = unknown>(url: string, config?: DedupeShortcutConfig): Promise<AxiosResponse<T>> {
   return request.request({ ...(config || {}), method: 'get', url }) as Promise<AxiosResponse<T>>
 }
 
@@ -412,14 +412,17 @@ type DedupeShortcutConfig = AxiosRequestConfig & {
   bypassDedupe?: boolean
 }
 
-export async function requestData<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
+export async function requestData<T>(promise: Promise<AxiosResponse<unknown>>): Promise<T> {
+  // W1-6: 入参放宽为 AxiosResponse<unknown>（配合 dedupedGet<T = unknown>，消除生产代码
+  // 最后一处显式 any）；调用方不传 T 时由本函数内部收窄，不再依赖 any 的双向可赋值。
   const res = await promise
-  return res.data.data
+  return (res.data as ApiResponse<T>).data
 }
 
-export async function requestPageData<T>(promise: Promise<{ data: ApiResponse<unknown> }>): Promise<UnifiedPageResult<T>> {
+export async function requestPageData<T>(promise: Promise<AxiosResponse<unknown>>): Promise<UnifiedPageResult<T>> {
   const res = await promise
-  return normalizePageResult<T>(res.data.data)
+  const body = res.data as ApiResponse<unknown>
+  return normalizePageResult<T>(body.data)
 }
 
 export default request

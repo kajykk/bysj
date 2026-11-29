@@ -151,7 +151,7 @@ export const adminApi = {
 
   // ISS-074 修复：管理员 GDPR 端点（导出 / 匿名化任意用户）
   exportUserGdpr: (userId: number): Promise<Blob> =>
-    dedupedGet(      `/admin/gdpr/export/${userId}`, { responseType: 'blob' })
+    dedupedGet<Blob>(      `/admin/gdpr/export/${userId}`, { responseType: 'blob' })
       .then((res) => res.data as Blob),
 
   deleteUserGdpr: (userId: number, payload: { confirm: boolean; reason: string }) =>
