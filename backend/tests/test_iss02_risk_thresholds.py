@@ -26,12 +26,17 @@ class TestScoreToLevel:
     @pytest.mark.parametrize(
         "score,modality,expected",
         [
+            # ROUND_45 (52c4616) structured 阈值重选为 20/70/93/97，
+            # 边界两侧各取一点，保持 >= 语义与断言强度不降。
             (0, "structured", 0),
-            (24, "structured", 0),
-            (25, "structured", 1),  # mild 边界
-            (45, "structured", 2),  # moderate 边界
-            (65, "structured", 3),  # high 边界
-            (85, "structured", 4),  # critical 边界
+            (19, "structured", 0),
+            (20, "structured", 1),  # mild 边界
+            (69, "structured", 1),
+            (70, "structured", 2),  # moderate 边界
+            (92, "structured", 2),
+            (93, "structured", 3),  # high 边界
+            (96, "structured", 3),
+            (97, "structured", 4),  # critical 边界
             (100, "structured", 4),
             (19, "text", 0),
             (20, "text", 1),
@@ -45,7 +50,7 @@ class TestScoreToLevel:
 
     def test_default_modality_is_structured(self):
         # 默认参数应与显式 structured 一致
-        for s in (0, 25, 45, 65, 85, 100):
+        for s in (0, 20, 70, 93, 97, 100):
             assert rt.score_to_level(s) == rt.score_to_level(s, "structured")
 
 

@@ -112,9 +112,9 @@ class TestRiskThresholds:
         from app.core.risk_thresholds import MODALITY_RISK_THRESHOLDS
 
         result = get_threshold_by_modality("structured")
-        # v1.31: 返回 modality 特定阈值 (25, 45, 65, 85)
+        # ROUND_45 (52c4616): structured 阈值重选为 (20, 70, 93, 97)
         assert result == MODALITY_RISK_THRESHOLDS["structured"]
-        assert result["mild"] == 25
+        assert result["mild"] == 20
 
     def test_get_threshold_by_modality_physiological(self):
         """TC-COV-CORE-013: get_threshold_by_modality for physiological."""

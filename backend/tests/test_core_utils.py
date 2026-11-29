@@ -24,7 +24,9 @@ class TestRiskThresholds:
         """TC-COV-RISK-001: Get threshold for structured modality."""
         result = get_threshold_by_modality("structured")
         assert result == MODALITY_RISK_THRESHOLDS["structured"]
-        assert result["mild"] == 25
+        # ROUND_45 (52c4616) 按 v1.23 外部校准集分位点重选 structured 阈值
+        # 20/70/93/97；旧 25/45/65/85 已在 risk_thresholds.py:16-25 作废。
+        assert result["mild"] == 20
 
     def test_get_threshold_by_modality_physiological(self):
         """TC-COV-RISK-002: Get threshold for physiological modality."""
@@ -150,42 +152,43 @@ class TestScoreToLevel:
     """Test score_to_level 风险等级转换函数."""
 
     def test_critical_level_structured(self):
-        """structured 模态 critical 阈值=85, score=90 → level=4."""
-        assert score_to_level(90, "structured") == 4
+        """structured 模态 critical 阈值=97, score=97 → level=4."""
+        assert score_to_level(97, "structured") == 4
 
     def test_high_level_structured(self):
-        """structured 模态 high 阈值=65, score=70 → level=3."""
-        assert score_to_level(70, "structured") == 3
+        """structured 模态 high 阈值=93, score=93 → level=3."""
+        assert score_to_level(93, "structured") == 3
 
     def test_moderate_level_structured(self):
-        """structured 模态 moderate 阈值=45, score=50 → level=2."""
-        assert score_to_level(50, "structured") == 2
+        """structured 模态 moderate 阈值=70, score=70 → level=2."""
+        assert score_to_level(70, "structured") == 2
 
     def test_mild_level_structured(self):
-        """structured 模态 mild 阈值=25, score=30 → level=1."""
-        assert score_to_level(30, "structured") == 1
+        """structured 模态 mild 阈值=20, score=20 → level=1."""
+        assert score_to_level(20, "structured") == 1
 
     def test_none_level_below_mild(self):
-        """score < mild 阈值 → level=0 (none)."""
+        """score < mild 阈值 (20) → level=0 (none)."""
         assert score_to_level(10, "structured") == 0
         assert score_to_level(0, "structured") == 0
+        assert score_to_level(19, "structured") == 0
 
     def test_boundary_critical(self):
-        """score == critical 阈值时 → level=4 (>=)."""
-        assert score_to_level(85, "structured") == 4
+        """score == critical 阈值 (97) 时 → level=4 (>=)."""
+        assert score_to_level(97, "structured") == 4
 
     def test_boundary_high(self):
-        """score == high 阈值 (65) 时 → level=3 (因 65 < critical=85)."""
-        assert score_to_level(65, "structured") == 3
+        """score == high 阈值 (93) 时 → level=3 (因 93 < critical=97)."""
+        assert score_to_level(93, "structured") == 3
 
     def test_boundary_below_critical(self):
-        """score < critical 但 == high 时 → level=3."""
-        assert score_to_level(70, "structured") == 3
-        assert score_to_level(80, "structured") == 3
+        """score < critical 但 >= high 时 → level=3."""
+        assert score_to_level(93, "structured") == 3
+        assert score_to_level(96, "structured") == 3
 
     def test_score_just_below_critical(self):
-        """score = critical-1 → level=3."""
-        assert score_to_level(84, "structured") == 3
+        """score = critical-1 (96) → level=3."""
+        assert score_to_level(96, "structured") == 3
 
     def test_text_modality(self):
         """text 模态阈值: critical=80, high=60, moderate=40, mild=20."""
