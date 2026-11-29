@@ -62,11 +62,25 @@ def _bootstrap_libmagic() -> bool:
         True = 已找到并注入；False = 未找到（此时注入替身模块，上传用例在
         collection 阶段被明确 skip，而不是以 503 失败）。
     """
+    import importlib.machinery
     import importlib.util
     import types
 
+    # 本 conftest 可能被以不同模块名重复导入（例如 tests/contract/conftest.py
+    # 里的 ``from tests.conftest import ...`` 会再执行一遍本文件的模块级代码）。
+    # 若替身已在 sys.modules 里，直接返回：既不重复设置 PATH/MAGIC，也避免
+    # find_spec() 遇到 __spec__ is None 的 ModuleType 时抛 ValueError。
+    # 2026-11-09 CI contract-test 279 errors (magic.__spec__ is None) 根因。
+    existing = sys.modules.get("magic")
+    if getattr(existing, "_BYSJ_LIBMAGIC_STUB", False):
+        return False
+
     candidates: list[Path] = []
-    spec = importlib.util.find_spec("magic")
+    try:
+        spec = importlib.util.find_spec("magic")
+    except (ImportError, ValueError):
+        # __spec__ 为 None 的模块（含第三方替身）同样按「找不到」处理。
+        spec = None
     if spec and spec.submodule_search_locations:
         candidates.extend(
             Path(location) / "libmagic"
@@ -97,6 +111,10 @@ def _bootstrap_libmagic() -> bool:
 
     stub.from_buffer = _unavailable  # type: ignore[attr-defined]
     stub.from_file = _unavailable  # type: ignore[attr-defined]
+    # 给替身一个合法的 __spec__：任何后续 importlib.util.find_spec("magic")
+    # 或 importlib.reload() 都不会再因 __spec__ is None 抛 ValueError。
+    stub.__spec__ = importlib.machinery.ModuleSpec("magic", loader=None)
+    stub._BYSJ_LIBMAGIC_STUB = True  # type: ignore[attr-defined]
     sys.modules["magic"] = stub
     return False
 
