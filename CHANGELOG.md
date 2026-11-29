@@ -10,6 +10,37 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-11-29 · Wave 0 止血批次：基线同步、依赖收口、lint 进 CI、门禁对齐与 lock 清零
+
+> 本批次不是「审计→闸门→变异」的 ROUND 条目，而是把 2026-11-29 四路研究笔记
+> （outputs/research-2026-11-29/，31 条机会，outputs/ 不入库）整合成路线图后执行的
+> 第一批 6 项；各提交说明内有逐项实测读数，本条只记结论与未验证项。
+
+- **提交 11-09 遗留的 8 个文件（4 组）**：9ba159f 阈值基线同步（structured 25/45/65/85 →
+  20/70/93/97，52c4616 连带）、98a44bd population_scope 披露与 is_latest 统一入口（b5a1026 连带）、
+  a71cd8f conftest libmagic 替身 `__spec__` 为 None（CI contract-test 279 errors 根因）、
+  32ab391 v1.39-alerting-e2e 补 compose 必需 env。6 个测试文件本机 209 passed / 8.88s。
+- **删 puppeteer + chrome-launcher**（63ff818）：全仓零引用，R-N-001 两条 high 的引入链；
+  `npm ls extract-zip` 为空、lock 中 0 处。lighthouse 仍传递引入 puppeteer-core 25.13.0 /
+  @puppeteer/browsers 3.2.4（不依赖 extract-zip）。typecheck rc=0、vite build rc=0、
+  vitest 123 文件 1546 passed / 4 skipped。台账 R-N-001 转已处置（7ef48c6）。
+- **ESLint 首次纳入 CI**（26c7d67）：pr-quality-gates frontend-tests job 加 `npm run lint --
+  --max-warnings 145`；修掉 2 个存量 error（request.ts 未用导入、router onError 未用参数）。
+  145 warnings 中 127 条 vue/html-indent 系与 prettier 模板缩进口径冲突，棘轮不做大面积重排。
+- **前端覆盖率门禁 T0 → T2**（ae461f5）：vitest thresholds 50/50/40/50 → 60/60/50/60，
+  本地实测 Stmts 66.81 / Branch 60.37 / Funcs 62.73 / Lines 69.42，同步 COVERAGE_ROADMAP。
+  后端 `--cov-fail-under=60` 升 T3 按路线图规则暂缓：main 最近 3 次 push 的 Coverage 为
+  failure / cancelled / failure（2026-11-09），需先连续 3 次绿。
+- **lock 定向升级 6 包**（7baff44）：pip-audit 62 条 / 6 包 → 0（PyPA 与 OSV 两库一致），
+  125→125 包无增删；本机 venv 装 6 包后 18 个目标文件 878 passed。
+  **作用范围**：backend/Dockerfile 只从 lock 取 31 个白名单 pin，这 6 个包不在其中（镜像里是
+  未钉传递依赖、构建时取最新），故 container-scan 红灯不能断定由此修复。
+- **仓库卫生**（8b1ccb6）：.gitignore 补 `.superpowers/` `.zwork/` `.screenshots/`。
+- **未验证记账**：以上各项的 CI 结论（contract-tests 279 errors 是否清零、v1.39 是否过、lint 步骤、
+  frontend-coverage 新阈值、container/dependency scan）均需 push 后复核；Trivy 真实清单需 owner 登录
+  下载 run 46256550557 的 SARIF（本地复刻失败：Docker Hub 拉不动 trivy，GitHub release 经代理
+  ~6KB/s）；vitest 首跑 1 例失败复跑全绿，具体用例未捕获；未跑本地全量后端（无 Redis）。
+
 ### ROUND_44 · 配置来源唯一性：两处兜底默认值归一到 `Settings` + 同名 env 直读显式登记
 
 - **背景**：ROUND_43 之后对 `backend/app` 全量 AST 扫描
