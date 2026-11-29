@@ -32,7 +32,15 @@
 - **生产代码 any 清零**（69d89d4）：dedupedGet 泛型默认值 any→unknown，requestData/requestPageData
   入参放宽、内部收窄（93 个调用点由包装器吸收）；3 处 blob 调用补 <Blob>；noImplicitAny 打开（0 错，
   干净翻转）；ESLint 棘轮 145→144。vitest 123 文件 1546 passed。
-- **未验证记账**：CI 上 xdist 全量结论、lint 棘轮 144、前端 T2 覆盖率门禁均需本批 push 后复核；
+- **CI 读数（push 5680703 后复核，2026-11-29）**：8 条 run —— e2e / harness / lighthouse / secret-scan /
+  deployment-window / frontend-coverage **全绿**（frontend-coverage 绿 = T2 门禁 60/60/50/60 在 CI 生效，
+  W0-5 升档被验证）；Coverage 仍红（既有失败基线），但 **xdist 首跑成功：测试步 20.9min → 7min（3.0×）、
+  job 24.1min → 10min，coverage/Codecov 上传正常**（pytest 完整跑完、无 worker 崩溃；具体失败清单在
+  run 页 step summary，需登录查看）；contract-tests 仍红（279 收集错误已修，现为 30s 运行期失败，
+  artifact `contract-test-results` 107KB 需 owner 登录下载）。da5f589 批次：v1.39-alerting-e2e 由 12 秒挂
+  变为 compose 插值通过、死在 Start stack（3.5min，疑似现场 build/起栈），artifact `v139-alerting-e2e-logs`
+  4KB 同样需登录。
+- **未验证记账**：CI 上 xdist 全量结论、lint 棘轮 144、前端 T2 覆盖率门禁均需本批 push 后复核；'
   notify-failure 需等下一次 schedule 失败验证；docs/onboarding/ 仍未跟踪；45 个过程文档归档、
   _experiments 移出、前端测试侧 410 处 any 收敛转入后续批次。
 ### 2026-11-29 · Wave 0 止血批次：基线同步、依赖收口、lint 进 CI、门禁对齐与 lock 清零
