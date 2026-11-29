@@ -10,6 +10,31 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-11-29 · Wave 1 工程卫生批次：xdist 并行、测试树纯化、扫描防静默、生产代码 any 清零
+
+> 承接同日 Wave 0（研究路线图 outputs/research-2026-11-29/00-ROADMAP.md 的第一、二批执行记录，outputs/ 不入库）。
+
+- **pytest-xdist 并行**（ff0c1e1）：conftest 按 PYTEST_XDIST_WORKER 分库（串行 = test_app_main.db），
+  两处引擎统一指向同一文件（首版漏改 conftest 第二引擎的硬编码回退，-n 4 撞出 984 个 no such table，
+  已修并注释钉住耦合）。本地 2042 用例子集：串行 4 failed/2038 passed/218s vs 并行 4 failed/2038 passed/83s，
+  **逐例一致、提速 2.6×**；4 个失败为 test_canary_manager 既有基线（HEAD 旧 conftest A/B 复现）。
+  CI coverage.yml 接入 `-n auto --dist loadfile`（文件级分发保序，回滚 = 删两行）。
+- **测试树纯化**（f343629）：对 134 个非测试 .py 逐个 git grep 引用审计 + 动态发现扫描，零引用的 47 个
+  （round13 批次 mutate_* 为主）git mv 至 backend/tools/archive/；被引用的 84 个（含 6 个 __init__.py
+  与 README 复现命令指向的活工具）留任。pytest 收集 7961 不变；stability baseline_test 10 passed。
+- **仓库卫生**（01d6dc1）：新建 docs/README.md 总索引（现状层/评估安全论文/运维/过程文档清点，33 链接
+  0 断）；alert_rules.py:7 漂移注释改指 infra/grafana/provisioning/alerting/rules.yaml。
+- **口径收口**（c9de7d2）：README 文档索引补「生产复现入口 vs 一键脚本产物」；重算生理 README 陈旧
+  sidecar（58 个 sidecar 全比对：56 一致 / 2 陈旧，另一处为目标未跟踪的既有不一致未动）。
+- **定时扫描防静默**（0af276e）：container-scan / dependency-scan 加 notify-failure job（schedule 失败
+  自动开 issue，label 去重，GITHUB_TOKEN+curl 实现，不引入新第三方 action）；container-scan 头注释
+  「已发布镜像」改为「HEAD 现场 build」。
+- **生产代码 any 清零**（69d89d4）：dedupedGet 泛型默认值 any→unknown，requestData/requestPageData
+  入参放宽、内部收窄（93 个调用点由包装器吸收）；3 处 blob 调用补 <Blob>；noImplicitAny 打开（0 错，
+  干净翻转）；ESLint 棘轮 145→144。vitest 123 文件 1546 passed。
+- **未验证记账**：CI 上 xdist 全量结论、lint 棘轮 144、前端 T2 覆盖率门禁均需本批 push 后复核；
+  notify-failure 需等下一次 schedule 失败验证；docs/onboarding/ 仍未跟踪；45 个过程文档归档、
+  _experiments 移出、前端测试侧 410 处 any 收敛转入后续批次。
 ### 2026-11-29 · Wave 0 止血批次：基线同步、依赖收口、lint 进 CI、门禁对齐与 lock 清零
 
 > 本批次不是「审计→闸门→变异」的 ROUND 条目，而是把 2026-11-29 四路研究笔记
