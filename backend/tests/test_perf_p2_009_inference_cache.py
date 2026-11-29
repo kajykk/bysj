@@ -116,8 +116,17 @@ class TestCacheHit:
         result1 = await service.predict_tabular(features)
         result2 = await service.predict_tabular(features)
 
-        assert result1 == {"result": "engine_prediction"}
-        assert result2 == {"result": "cached_prediction"}
+        # b5a1026 起推理结果（含缓存命中路径）都附 population_scope 披露字段；
+        # 业务字段保持全等比较，披露字段单独断言存在，不降低断言强度。
+        def _business_fields(result):
+            return {k: v for k, v in result.items() if k != "population_scope"}
+
+        assert _business_fields(result1) == {"result": "engine_prediction"}
+        assert _business_fields(result2) == {"result": "cached_prediction"}
+        for result in (result1, result2):
+            scope = result.get("population_scope")
+            assert isinstance(scope, dict)
+            assert {"population_id", "scope_version", "disclosure"} <= scope.keys()
         assert engine_call_count == 1, "model_engine 应只调用一次 (第二次命中缓存)"
         assert mock_cache_miss_then_hit["set"] == 1, "cache_set 应只调用一次"
 

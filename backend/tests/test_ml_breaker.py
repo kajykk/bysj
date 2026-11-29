@@ -371,7 +371,15 @@ class TestModelPredictServiceBreakerIntegration:
         ) as mock_call:
             service = ModelPredictService()
             result = await service.predict_tabular({"age": 20})
-            assert result == {"risk_level": 1}
+            # b5a1026 起所有推理返回路径都附 population_scope 披露字段。
+            # 业务字段仍做全等比较，另外单独钉住披露字段，不以「放宽成子集」
+            # 的方式掩盖新增字段。
+            assert {k: v for k, v in result.items() if k != "population_scope"} == {
+                "risk_level": 1
+            }
+            scope = result.get("population_scope")
+            assert isinstance(scope, dict)
+            assert {"population_id", "scope_version", "disclosure"} <= scope.keys()
             mock_call.assert_called_once()
 
     @pytest.mark.asyncio

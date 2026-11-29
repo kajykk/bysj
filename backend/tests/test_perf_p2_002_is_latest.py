@@ -196,17 +196,23 @@ class TestSourceCodeUsesIsLatest:
         assert "is_latest" in content
 
     def test_risk_service_clears_old_is_latest(self):
-        """risk_service_assessment.py 清除旧 is_latest 标志.
+        """清除旧 is_latest 标志：调用点走统一入口，SSOT 里保留清除语句.
 
-        MAINT-P2-001: assess_structured 已随 AssessmentMixin 拆分到
-        risk_service_assessment.py。
+        b5a1026 把三条保存路径合并到 services/risk_assessment_latest.py，
+        ``.values(is_latest=False)`` 不再散落在各调用点。断言改钉
+        「调用点 → SSOT → 清除语句」这条链，强度不低于原来的字面量扫描。
         """
         content = (
             _APP_DIR / "services" / "risk_service_assessment.py"
         ).read_text(encoding="utf-8")
-        assert "is_latest=False" in content, (
-            "risk_service_assessment.py 必须清除旧 is_latest 标志"
+        assert "save_latest_assessment" in content, (
+            "risk_service_assessment.py 必须走统一入口清除旧 is_latest 标志"
         )
+        ssot = (
+            _APP_DIR / "services" / "risk_assessment_latest.py"
+        ).read_text(encoding="utf-8")
+        assert "def save_latest_assessment" in ssot
+        assert ".values(is_latest=False)" in ssot
 
     def test_user_data_service_sets_is_latest(self):
         """user_data_service.py 创建 RiskAssessment 时维护 is_latest."""
@@ -214,7 +220,9 @@ class TestSourceCodeUsesIsLatest:
             encoding="utf-8"
         )
         assert "is_latest=True" in content
-        assert "is_latest=False" in content
+        assert "save_latest_assessment" in content, (
+            "user_data_service.py 必须走统一入口清除旧 is_latest 标志"
+        )
 
     def test_common_sets_is_latest(self):
         """_common.py 创建 RiskAssessment 时维护 is_latest."""
@@ -222,7 +230,9 @@ class TestSourceCodeUsesIsLatest:
             _APP_DIR / "api" / "v1" / "model_predict" / "_common.py"
         ).read_text(encoding="utf-8")
         assert "is_latest=True" in content
-        assert "is_latest=False" in content
+        assert "save_latest_assessment" in content, (
+            "_common.py 必须走统一入口清除旧 is_latest 标志"
+        )
 
     def test_seed_sets_is_latest(self):
         """seed.py 创建 RiskAssessment 时设置 is_latest=True."""
