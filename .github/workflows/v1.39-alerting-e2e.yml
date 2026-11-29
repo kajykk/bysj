@@ -56,6 +56,20 @@ jobs:
       ALERTMANAGER_WEBHOOK_SECRET: ci-alertmanager-secret
       METRICS_ACCESS_TOKEN: ci-metrics-token
       PASSWORD_RESET_BASE_URL: https://example.invalid/reset
+      # 2026-11-09: docker-compose.yml 里 backend/alembic_migrate/... 四个服务
+      # 声明了 ${VAR:?...} 必需变量, 本 workflow 的 job env 一直漏配三个 ->
+      # docker compose 插值失败, 起栈即红。CI (run 42596820609) 只报出
+      # "MODEL_BERT_REVISION is missing a value: must be a 40-char commit hash",
+      # 但本地 `docker compose config --quiet` 用同一组 env 复现时先报
+      # JWT_ISSUER；补齐 MODEL_BERT_REVISION 后仍报 JWT_ISSUER，三个都补才 rc=0。
+      # 即 compose-go 对多个缺失变量只暴露其中一条（map 迭代序），不是只缺一个。
+      # compose 把 APP_ENV 固定为 production, config.py 的
+      # _validate_deployment_config 要求 _is_pinned_commit() 通过, 不能填 main；
+      # 这里用 docs/ops/SECRET_ROTATION_2026-11.md:212 已登记的公开 HF commit sha
+      # (hfl/chinese-bert-wwm-ext, 非凭据), 40 位十六进制。
+      MODEL_BERT_REVISION: 2a995a880017c60e4683869e817130d8af548486
+      JWT_ISSUER: bysj-ci-e2e
+      JWT_AUDIENCE: bysj-ci-e2e-clients
 
     steps:
       - name: Checkout
