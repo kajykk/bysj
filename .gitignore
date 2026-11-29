@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
@@ -33,6 +33,10 @@ dist-http*/
 .codegraph/
 .cursor/
 .qoder/
+# 2026-11-29 补：AI 工具本地状态目录此前无规则（.zwork/ 曾以 untracked 出现在 git status）
+.superpowers/
+.zwork/
+.screenshots/
 .hypothesis/
 .pytest_cache/
 .ruff_cache/
