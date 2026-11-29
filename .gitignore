@@ -379,6 +379,8 @@ generate_resume_pdf.py
 *.log
 test_app.db
 test_app.db-journal
+# W1-1: pytest-xdist 分库后的 journal 侧文件（test_app_main.db-journal / test_app_gw0.db-journal）
+test_app_*.db-journal
 .coverage
 coverage.xml
 trivy_scan_*.txt

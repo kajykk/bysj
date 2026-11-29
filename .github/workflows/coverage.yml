@@ -69,7 +69,15 @@ jobs:
           # 阈值唯一事实源 (SSOT): docs/COVERAGE_ROADMAP.md（T0 当前基线 → T4 远期 85%）。
           # T2 已达成 (2026-09-24): 全量实测 83.31%，门禁 40 → 60。
           # 提升阈值前必须先拿到连续 3 次 CI 全绿的实测覆盖率，禁止凭估计改数字。
+          # W1-1 (2026-11-29): 接入 pytest-xdist 并行。本地实测（2042 用例子集，-n 4）：
+          #   services 子集串行 4 failed/846 passed 与并行逐例一致；大子集并行 2038/4，
+          #   4 例为既有金丝雀失败（用 HEAD 旧 conftest A/B 复现，与本改动无关）。
+          #   conftest 已按 PYTEST_XDIST_WORKER 分库（test_app_gwN.db，两条引擎同一文件）。
+          # --dist loadfile：按文件分发，保留文件内执行顺序，语义最接近串行；
+          #   稳定后可切 --dist load 换更高并行度。回滚 = 删掉下面两行。
           pytest tests/ -m "not contract" \
+            -n auto \
+            --dist loadfile \
             --maxfail=0 \
             --cov=app \
             --cov-report=xml:coverage.xml \

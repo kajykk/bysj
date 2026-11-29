@@ -47,8 +47,16 @@ os.environ.setdefault("E2E_USER_PASSWORD", "TestUserPwd-2024-Secure!")
 # CI 环境 DATABASE_URL 可能指向 PostgreSQL, 但测试引擎默认用 SQLite (TEST_DATABASE_URL 未设置).
 # 覆盖 DATABASE_URL 确保 settings.database_url 与测试引擎一致, 避免 _is_sqlite 误判
 # (monitoring.py 的 to_char vs strftime 选择) 和模块级 engine 事件循环不匹配.
+# W1-1 (2026-11-29): pytest-xdist 并行时每个 worker 必须用自己的库文件, 否则多个 worker
+# 同时写同一个 SQLite 会撞库 (历史文档因此一直禁止并发跑后端测试)。串行时 worker 为 main,
+# 文件名退化为 test_app_main.db; 分库文件名已被 .gitignore 的 test_app_*.db 覆盖.
+# ⚠ 本文件下方第 296 行附近的测试引擎与 app 引擎必须指向**同一个**文件: 两处共用
+# _TEST_DB_URL, 不能各自硬编码, 否则 setup_schema 建表写 A 文件、走 app/settings 引擎的
+# fixture 连 B 文件, 全量 no such table。
+_xdist_worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+_TEST_DB_URL = f"sqlite+aiosqlite:///./test_app_{_xdist_worker}.db"
 if not os.environ.get("TEST_DATABASE_URL"):
-    os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test_app.db"
+    os.environ["DATABASE_URL"] = _TEST_DB_URL
 
 
 def _bootstrap_libmagic() -> bool:
@@ -289,9 +297,7 @@ def _reset_global_executors():
 
 
 import os as _os
-SQLALCHEMY_DATABASE_URL = _os.environ.get(
-    "TEST_DATABASE_URL", "sqlite+aiosqlite:///./test_app.db"
-)
+SQLALCHEMY_DATABASE_URL = _os.environ.get("TEST_DATABASE_URL", _TEST_DB_URL)
 engine = create_async_engine(SQLALCHEMY_DATABASE_URL, future=True)
 # P2-31：与生产引擎（app/core/database.py）同步安装租户隔离执行层闸门。
 # 测试引擎不装，「绕过机制即红」的反向闸门就没有被测对象。
