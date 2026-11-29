@@ -22,6 +22,18 @@ trivy 的忽略清单是**文件式**的（`.trivyignore`），可提交、可 r
 
 ## R-N-001: extract-zip 2.0.1 —— symlink 逃逸导致任意文件写（2 条 high）
 
+> **结论（2026-11-29 复审，已解除）**：本条不再是风险接受。解除条件第 2 条触发：
+> `puppeteer ^24.43.1` 与同样零引用的 `chrome-launcher ^1.2.2` 已从 `devDependencies`
+> 删除（提交见「已处置」表），`@puppeteer/browsers@2.13.2` 与 `extract-zip@2.0.1`
+> 随之从依赖树消失——`npm ls extract-zip` 为空、`package-lock.json` 中 `extract-zip`
+> **0 处**（npm uninstall 共移除 71 个包）。`lighthouse@13.5.0` 仍传递引入
+> `puppeteer-core@25.13.0 → @puppeteer/browsers@3.2.4`（新版不再依赖 extract-zip）与
+> `chrome-launcher@1.2.2`，属 lighthouse 内部实现，不是项目直接依赖。
+> 本机 npm 走 npmmirror 镜像、不支持 audit 端点，故无本地 `npm audit` 读数；
+> GitHub 上两条告警应在 manifest 推送后由 Dependabot 自动转 `fixed`（不是 dismiss），
+> 若仍 open，按下方「告警 #105」一节的四步法复核。
+> 以下为原风险接受记录，留档。
+
 | 字段 | 内容 |
 |---|---|
 | **告警** | GHSA-7pqw-9j4j-h8q3 (CVE-2026-19693, high)<br>GHSA-jmr9-qjv8-65gv (CVE-2026-56876, high) |
@@ -99,6 +111,7 @@ trivy 的忽略清单是**文件式**的（`.trivyignore`），可提交、可 r
 | `ws` ×2 副本 | 7.5.10→7.5.13 / 8.20.0→8.22.0 | 2 条 | 提交 `c87178c`，`overrides` 按 major 分叉 |
 | `postcss-selector-parser` | 6.1.2 → 6.1.4 → **7.1.6** | low + medium | 提交 `6ced5e1`（6.1.4，消 low）<br>提交 `8664ec4`（7.1.6，跨 major，消 medium） |
 | `@opentelemetry/instrumentation-*` ×6 | **包从依赖树移除** | 6 条 (GHSA-qqmp-wf37-98f9) | 提交 `80ed98f`：升 `lighthouse` 13.1.0→13.5.0，<br>其 `@sentry/node` 从 `^9.28.1` 提到 `^10.0.0`（Sentry 10 不再引入 DB 探针） |
+| `extract-zip` ×1（原 R-N-001） | **包从依赖树移除** | 2 条 high (CVE-2026-19693 / CVE-2026-56876) | 提交 `63ff818`：删除全仓零引用的 `devDependencies.puppeteer ^24.43.1`（+`chrome-launcher ^1.2.2`），<br>`@puppeteer/browsers@2.13.2` 与 `extract-zip` 随之消失；顺带删 `frontend/Dockerfile` 的 `ENV PUPPETEER_SKIP_DOWNLOAD` 死配置 |
 
 ### 为什么 `@opentelemetry/instrumentation-*` 选「升上游」而非 dismiss
 
@@ -120,7 +133,8 @@ hook `Module._load` 实测 `require('@sentry/node')` 会加载 **2852 个模块*
 
 最终走`lighthouse` 同 major 升级（`^13.1.0` → `^13.5.0`），让这 6 个包
 **从依赖树彻底消失**而非被强行升版本。附带确认 `puppeteer-core` 仍是 24.43.1
-（项目自身 `devDependencies.puppeteer ^24.43.1` 钉住，未隐式跳 24→25）。
+（项目自身 `devDependencies.puppeteer ^24.43.1` 钉住，未隐式跳 24→25；2026-11-29 起
+该直接依赖已删除，现存 `puppeteer-core@25.13.0` 为 lighthouse 的传递依赖）。
 
 ---
 
