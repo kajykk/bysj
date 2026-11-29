@@ -9,7 +9,7 @@ import { normalizePageResult, type UnifiedPageResult } from '@/types/contracts'
 import { clearStoredAuth, getStoredToken, setStoredAuth } from '@/utils/authStorage'
 import { getNetworkErrorMessage, normalizeHttpErrorInfo } from '@/utils/httpError'
 import { logger } from '@/utils/logger'
-import { AUTH_SYNC_EVENT, broadcastAuthSync } from '@/utils/authBroadcast'
+import { broadcastAuthSync } from '@/utils/authBroadcast'
 import { API_BASE_URL } from './base'
 import i18n from '@/i18n'
 

@@ -1,4 +1,4 @@
-﻿name: PR Quality Gates
+name: PR Quality Gates
 
 on:
   pull_request:
@@ -146,6 +146,14 @@ jobs:
       - name: Install dependencies
         working-directory: frontend
         run: npm ci
+      - name: "ESLint (errors 阻断, warnings 棘轮 --max-warnings 145)"
+        working-directory: frontend
+        # 2026-11-29 首次纳入 CI（此前 13 条 workflow 均不跑 lint，规则对回归无约束）。
+        # 本地基线 2 errors / 145 warnings；2 个 no-unused-vars 已随同一提交修掉，errors=0 阻断。
+        # 145 warnings 中 127 条 vue/html-indent 系 eslint 与 prettier 的模板缩进口径冲突
+        # （团队以 prettier 为准，--fix 可修但不做大面积重排），改用 --max-warnings 棘轮：
+        # 只许降不许升，与 vue-tsc BASELINE=0 同纪律。降档时同步改此数字。
+        run: npm run lint -- --max-warnings 145
       - name: Run tests
         working-directory: frontend
         # CI-AUDIT-04: 原 `npm run test:unit` 脚本不存在导致恒失败, 改为 vitest run

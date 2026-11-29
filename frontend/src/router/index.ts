@@ -292,7 +292,7 @@ router.afterEach(() => {
 })
 
 // 导航被取消或抛出异常时 afterEach 不会触发，需在此清理 loading 状态避免卡死
-router.onError((error, to) => {
+router.onError((error, _to) => {
   stopProgress()
   // ISS-108 修复：导航异常时 afterEach 不会触发，主动复位 401 跳转标志，
   // 避免标志永久置位导致后续合法 401 跳转被抑制
