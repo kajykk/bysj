@@ -18,7 +18,8 @@ COPY frontend/.npmrc ./
 # CI 中由 npx playwright install 显式安装)。esbuild/rollup 通过 optionalDependencies
 # 分发平台预编译二进制, 不受 --ignore-scripts 影响。
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-ENV PUPPETEER_SKIP_DOWNLOAD=true
+# 2026-11-29: 原 ENV PUPPETEER_SKIP_DOWNLOAD=true 已删——devDependencies.puppeteer（全仓零引用，
+# docs/SECURITY_NPM_RISK_ACCEPTANCE.md R-N-001 的引入链）已移除；且 npm ci 本就 --ignore-scripts。
 RUN npm ci --ignore-scripts --prefer-offline || npm install --ignore-scripts
 
 # 复制前端源码与共享 common 目录 (vite @common 别名指向 ../common)
