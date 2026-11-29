@@ -97,3 +97,5 @@ _experiments/
 Dockerfile
 Dockerfile.test
 .dockerignore
+# 开发期归档脚本（历史轮次变异见证），不进生产镜像
+tools/
