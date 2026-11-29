@@ -1,4 +1,4 @@
-﻿# 心理健康风险评估系统（DWS）
+# 心理健康风险评估系统（DWS）
 
 一个面向高校场景的心理健康筛查与预警平台。项目围绕问卷、文本与生理信号的多模态风险评估展开，并补齐了异步任务、实时告警、模型治理、可观测性与安全合规等工程能力，适合作为“AI + 全栈 + DevOps”综合型个人作品集展示。
 
@@ -102,6 +102,7 @@ DEMO OK（三步全部符合预期）
 | 临床 / 注册准入差距 | [临床准入差距分析](docs/planning/P2_R15_CLINICAL_READINESS.md) |
 | 全量审计与历史整改 | [FULL_AUDIT_REPORT](docs/FULL_AUDIT_REPORT.md) · [CHANGELOG](CHANGELOG.md) |
 | 部署与运维 | [部署指南](docs/DEPLOYMENT_GUIDE.md) · [应急手册](docs/EMERGENCY_RUNBOOK.md) |
+| 生产模型工件怎么复现、一键训练脚本的产物算什么 | [backend/models/MODEL_REGISTRY.md](backend/models/MODEL_REGISTRY.md) §0 交付口径 / §1 生产模型 / §4 禁止引用（根目录 `train_ml_oneclick.*` 产出的是演示基线，不进注册表） |
 
 ## 适合谁
 
