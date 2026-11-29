@@ -4,7 +4,7 @@
 未代码化，无法被 CI 校验或被 Prometheus/Grafana 自动接入。
 
 本模块集中定义所有告警阈值，作为代码化的单一事实来源。
-配套 `monitoring/alert_rules.yml` 提供 Prometheus/Grafana 接入规则。
+配套接入规则见 `infra/grafana/provisioning/alerting/rules.yaml`（Grafana provisioning，10 条，由 tests/validate_alerting_paths.py 校验）。
 
 设计原则:
 - 阈值集中: 所有告警阈值在一个文件中定义, 避免散落
