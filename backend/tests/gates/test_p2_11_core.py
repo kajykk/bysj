@@ -260,7 +260,7 @@ class TestP233AuditHelperRatchet:
             "monitoring/notifier.py",
             "monitoring/escalation.py",
             "tasks/anomaly_detection.py",
-            "tasks/scheduler.py",
+            "tasks/scheduler_warning.py",
             "api/v1/user_intervention.py",
             "api/v1/tenant_admin.py",
             "api/v1/tenant_branding.py",
@@ -450,7 +450,7 @@ class TestP235SilentDegradationRatchet:
             "H": 6,    # 检查型
             "K": 11,   # 任务取消
             "R": 3,    # 自恢复（第二十四批把 ws pubsub 循环崩溃从 R 改判接线：见下）
-            "M": 7,    # 已有专用计数器（2026-11-03：scheduler._notify_warning 邮件
+            "M": 7,    # 已有专用计数器（2026-11-03：scheduler_support._notify_warning 邮件
                        # 通道异常与 WebSocket 共用 warning_notify_failed_total 口径
                        # ⇒ M 6→7）
             "G": 8,    # fail-closed 安全（第三十三批：user_upload `_validate_mime_type`
@@ -538,7 +538,7 @@ class TestP235SilentDegradationRatchet:
             ),
             (
                 "tasks.scheduler.upload_reference_query_failed",
-                "tasks/scheduler.py",
+                "tasks/scheduler_cleanup.py",
             ),
             (
                 "tasks.pdf_report.save_pdf_bytes_failed",

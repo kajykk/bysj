@@ -1361,13 +1361,13 @@ class TestP235Round13Batch19Declined:
 
     DECLINED_FUNC_LEVEL = (
         # (文件, 函数, 行为锚点, 裁定理由)
-        ("tasks/scheduler.py", "_daily_risk_scan_impl", "Sentry capture_message 调用失败",
+        ("tasks/scheduler_risk.py", "_daily_risk_scan_impl", "Sentry capture_message 调用失败",
          "滞留汇总已记 error 日志，Sentry 为叠加层（S 型）"),
-        ("tasks/scheduler.py", "_stale_warning_reminder_impl", "Sentry capture_message 调用失败",
+        ("tasks/scheduler_warning.py", "_stale_warning_reminder_impl", "Sentry capture_message 调用失败",
          "滞留已留 OperationLog + error 日志，Sentry 为叠加层（S 型）"),
-        ("tasks/scheduler.py", "_cleanup_uploads_dir_impl", "skip file",
+        ("tasks/scheduler_cleanup.py", "_cleanup_uploads_dir_impl", "skip file",
          "清理跳过/失败只损失磁盘回收（C 型，celery 跨进程）"),
-        ("tasks/scheduler.py", "_cleanup_experiment_artifacts_impl", "中止本次产物清理以避免误删",
+        ("tasks/scheduler_cleanup.py", "_cleanup_experiment_artifacts_impl", "中止本次产物清理以避免误删",
          "保护集解析失败已 raise 显式中止；清理跳过为 C 型"),
         ("core/model_engine/loading.py", "_get_expected_hash", "无法解析侧车校验文件",
          "侧车状态以 tuple 来源显式返回（V 型，P0-6 修复）"),

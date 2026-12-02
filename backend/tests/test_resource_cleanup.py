@@ -228,7 +228,7 @@ class TestCleanupUploadsDir:
 # 反向依赖），scheduler 现在从 core.paths 取，因此 patch 目标必须改为
 # app.tasks.scheduler —— 打在被测代码真正使用的位置上。
         with patch(
-            "app.tasks.scheduler.resolve_upload_dir", return_value=self.uploads_dir
+            "app.tasks.scheduler_cleanup.resolve_upload_dir", return_value=self.uploads_dir
         ):
             removed = _cleanup_uploads_dir_impl(max_age_days=30)
 
@@ -249,7 +249,7 @@ class TestCleanupUploadsDir:
 # 反向依赖），scheduler 现在从 core.paths 取，因此 patch 目标必须改为
 # app.tasks.scheduler —— 打在被测代码真正使用的位置上。
         with patch(
-            "app.tasks.scheduler.resolve_upload_dir", return_value=self.uploads_dir
+            "app.tasks.scheduler_cleanup.resolve_upload_dir", return_value=self.uploads_dir
         ):
             removed = _cleanup_uploads_dir_impl(max_age_days=30)
 
@@ -270,7 +270,7 @@ class TestCleanupUploadsDir:
 # 反向依赖），scheduler 现在从 core.paths 取，因此 patch 目标必须改为
 # app.tasks.scheduler —— 打在被测代码真正使用的位置上。
         with patch(
-            "app.tasks.scheduler.resolve_upload_dir", return_value=self.uploads_dir
+            "app.tasks.scheduler_cleanup.resolve_upload_dir", return_value=self.uploads_dir
         ):
             removed = _cleanup_uploads_dir_impl(max_age_days=30)
 
@@ -286,7 +286,7 @@ class TestCleanupUploadsDir:
 # 反向依赖），scheduler 现在从 core.paths 取，因此 patch 目标必须改为
 # app.tasks.scheduler —— 打在被测代码真正使用的位置上。
         with patch(
-            "app.tasks.scheduler.resolve_upload_dir", return_value=self.uploads_dir
+            "app.tasks.scheduler_cleanup.resolve_upload_dir", return_value=self.uploads_dir
         ):
             _cleanup_uploads_dir_impl(max_age_days=30)
 
@@ -296,7 +296,7 @@ class TestCleanupUploadsDir:
     def test_cleanup_returns_zero_when_dir_not_exists(self):
         """TC-RES-013: uploads 目录不存在时返回 0."""
         with patch(
-            "app.tasks.scheduler.resolve_upload_dir",
+            "app.tasks.scheduler_cleanup.resolve_upload_dir",
             return_value=Path("/nonexistent/path"),
         ):
             removed = _cleanup_uploads_dir_impl(max_age_days=30)
@@ -312,7 +312,7 @@ class TestCleanupUploadsDir:
 # 反向依赖），scheduler 现在从 core.paths 取，因此 patch 目标必须改为
 # app.tasks.scheduler —— 打在被测代码真正使用的位置上。
         with patch(
-            "app.tasks.scheduler.resolve_upload_dir", return_value=self.uploads_dir
+            "app.tasks.scheduler_cleanup.resolve_upload_dir", return_value=self.uploads_dir
         ):
             removed = _cleanup_uploads_dir_impl(max_age_days=30)
 

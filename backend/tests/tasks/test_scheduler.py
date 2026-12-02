@@ -238,7 +238,7 @@ class TestNotifyWarning:
         ) as mock_counter:
             from app.tasks.scheduler import _NOTIFY_MAX_ATTEMPTS, _notify_warning
 
-            with caplog.at_level(logging.ERROR, logger="app.tasks.scheduler"):
+            with caplog.at_level(logging.ERROR, logger="app.tasks.scheduler_support"):
                 # 不应抛异常（单条失败不得中断整批扫描），但必须如实报告失败
                 result = await _notify_warning(
                     user_id=1,
@@ -472,7 +472,7 @@ class TestDailyRiskScanImpl:
         mock_result.scalars.return_value.all.return_value = []
         mock_db.execute = AsyncMock(return_value=mock_result)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -494,7 +494,7 @@ class TestDailyRiskScanImpl:
         risk_result.scalar_one_or_none.return_value = None
         mock_db.execute = AsyncMock(side_effect=[users_result, risk_result])
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -521,7 +521,7 @@ class TestDailyRiskScanImpl:
         risk_result.scalar_one_or_none.return_value = mock_risk
         mock_db.execute = AsyncMock(side_effect=[users_result, risk_result])
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -549,7 +549,7 @@ class TestDailyRiskScanImpl:
         risk_result.scalar_one_or_none.return_value = mock_risk
         mock_db.execute = AsyncMock(side_effect=[users_result, risk_result])
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -605,8 +605,8 @@ class TestDailyRiskScanImpl:
             ]
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-            "app.tasks.scheduler._notify_warning", new=AsyncMock()
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+            "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
         ) as mock_notify:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -666,8 +666,8 @@ class TestDailyRiskScanImpl:
             ]
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-            "app.tasks.scheduler._notify_warning", new=AsyncMock()
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+            "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
         ) as mock_notify:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -704,8 +704,8 @@ class TestDailyRiskScanImpl:
             side_effect=[users_result, risk_result, setting_result]
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-            "app.tasks.scheduler._notify_warning", new=AsyncMock()
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+            "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
         ) as mock_notify:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -751,8 +751,8 @@ class TestDailyRiskScanImpl:
             ]
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-            "app.tasks.scheduler._notify_warning", new=AsyncMock()
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+            "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
         ) as mock_notify:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -799,8 +799,8 @@ class TestDailyRiskScanImpl:
             ]
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-            "app.tasks.scheduler._notify_warning", new=AsyncMock()
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+            "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
         ) as mock_notify:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -828,7 +828,7 @@ class TestStaleWarningReminderImpl:
         result.scalars.return_value.all.return_value = []
         mock_db.execute = AsyncMock(return_value=result)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_warning.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -852,11 +852,11 @@ class TestStaleWarningReminderImpl:
         result.scalars.return_value.all.return_value = [mock_warning]
         mock_db.execute = AsyncMock(return_value=result)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_warning.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
-            with caplog.at_level(logging.INFO, logger="app.tasks.scheduler"):
+            with caplog.at_level(logging.INFO, logger="app.tasks.scheduler_warning"):
                 from app.tasks.scheduler import _stale_warning_reminder_impl
 
                 await _stale_warning_reminder_impl()
@@ -877,11 +877,11 @@ class TestStaleWarningReminderImpl:
         result.scalars.return_value.all.return_value = [mock_warning]
         mock_db.execute = AsyncMock(return_value=result)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_warning.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
-            with caplog.at_level(logging.INFO, logger="app.tasks.scheduler"):
+            with caplog.at_level(logging.INFO, logger="app.tasks.scheduler_warning"):
                 from app.tasks.scheduler import _stale_warning_reminder_impl
 
                 await _stale_warning_reminder_impl()
@@ -976,7 +976,7 @@ class TestDailyInterventionCheckImpl:
         result.scalars.return_value.all.return_value = []
         mock_db.execute = AsyncMock(return_value=result)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1007,7 +1007,7 @@ class TestDailyInterventionCheckImpl:
         plans_result.scalars.return_value.all.return_value = [mock_plan]
         mock_db.execute = AsyncMock(return_value=plans_result)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1047,7 +1047,7 @@ class TestDailyInterventionCheckImpl:
             ]
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1071,7 +1071,7 @@ class TestDailyInterventionCheckImpl:
         mock_task.schedule = "daily"
         mock_db = _make_exec_mock(plans=[mock_plan], tasks=[mock_task], totals=(1, 0))
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1099,7 +1099,7 @@ class TestDailyInterventionCheckImpl:
             plans=[mock_plan], tasks=[mock_task], existing_task_ids=[50], totals=(1, 1)
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1140,7 +1140,7 @@ class TestDailyInterventionCheckImpl:
             ]
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1179,7 +1179,7 @@ class TestDailyInterventionPartialCommit:
 
         mock_db = _make_exec_mock(plans=plans, tasks=tasks_by_plan, totals=(1, 0))
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1240,7 +1240,7 @@ class TestDailyInterventionPartialCommit:
 
         mock_db.execute = AsyncMock(side_effect=_flaky)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1279,7 +1279,7 @@ class TestDailyInterventionPartialCommit:
 
         mock_db = _make_exec_mock(plans=[p], tasks=[t_daily, t_weekly], totals=(1, 1))
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1308,7 +1308,7 @@ class TestDailyInterventionPartialCommit:
             plans=[p], tasks=[t], existing_task_ids=[50], totals=(1, 0)
         )
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_intervention.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1329,7 +1329,7 @@ class TestWeeklyLogArchiveImpl:
     async def test_archive_calls_service(self):
         """TC-COV-TASK-038: 应调用 AdminService.archive_old_logs(days=90) 并记录日志."""
         mock_db = AsyncMock()
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
+        with patch("app.tasks.scheduler_archive.AsyncSessionLocal") as mock_sl, patch(
             "app.services.admin_service.AdminService"
         ) as mock_svc_cls:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
@@ -1355,7 +1355,7 @@ class TestCanaryAutoRollbackCheckImpl:
     async def test_no_canaries(self):
         """TC-COV-TASK-039: 无 canary 时正常返回."""
         mock_db = AsyncMock()
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
+        with patch("app.tasks.scheduler_observability.AsyncSessionLocal") as mock_sl, patch(
             "app.services.auto_rollback_service.auto_rollback_service"
         ) as mock_svc:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
@@ -1382,9 +1382,9 @@ class TestCanaryAutoRollbackCheckImpl:
         mock_result.metrics = {"fallback_rate": 0.5}
 
         mock_db = AsyncMock()
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
+        with patch("app.tasks.scheduler_observability.AsyncSessionLocal") as mock_sl, patch(
             "app.services.auto_rollback_service.auto_rollback_service"
-        ) as mock_svc, caplog.at_level(logging.WARNING, logger="app.tasks.scheduler"):
+        ) as mock_svc, caplog.at_level(logging.WARNING, logger="app.tasks.scheduler_observability"):
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
             mock_svc.check_all_canaries = AsyncMock(return_value=[mock_result])
@@ -1409,9 +1409,9 @@ class TestCanaryAutoRollbackCheckImpl:
         mock_result.metrics = {"fallback_rate": 0.01}
 
         mock_db = AsyncMock()
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
+        with patch("app.tasks.scheduler_observability.AsyncSessionLocal") as mock_sl, patch(
             "app.services.auto_rollback_service.auto_rollback_service"
-        ) as mock_svc, caplog.at_level(logging.DEBUG, logger="app.tasks.scheduler"):
+        ) as mock_svc, caplog.at_level(logging.DEBUG, logger="app.tasks.scheduler_observability"):
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
             mock_svc.check_all_canaries = AsyncMock(return_value=[mock_result])
@@ -1660,15 +1660,15 @@ class TestDailyRiskScanPagedCommit:
     @pytest.mark.asyncio
     async def test_each_page_commits_independently(self):
         """两页都成功时，每页各提交一次（+ 末尾兜底）。"""
-        with patch("app.tasks.scheduler._RISK_SCAN_PAGE_SIZE", 2):
+        with patch("app.tasks.scheduler_risk._RISK_SCAN_PAGE_SIZE", 2):
             seq = _mk_page_execute_seq([1, 2], 9000) + _mk_page_execute_seq(
                 [3], 9100
             )
             mock_db = AsyncMock()
             mock_db.execute = AsyncMock(side_effect=seq)
 
-            with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-                "app.tasks.scheduler._notify_warning", new=AsyncMock()
+            with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+                "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
             ) as mock_notify:
                 mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
                 mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -1703,12 +1703,12 @@ class TestDailyRiskScanPagedCommit:
                 )
             return first_page[calls["n"] - 1]
 
-        with patch("app.tasks.scheduler._RISK_SCAN_PAGE_SIZE", 2):
+        with patch("app.tasks.scheduler_risk._RISK_SCAN_PAGE_SIZE", 2):
             mock_db = AsyncMock()
             mock_db.execute = AsyncMock(side_effect=_flaky)
 
-            with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-                "app.tasks.scheduler._notify_warning", new=AsyncMock()
+            with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+                "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
             ) as mock_notify:
                 mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
                 mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -1736,8 +1736,8 @@ class TestDailyRiskScanPagedCommit:
         mock_db.execute = AsyncMock(side_effect=seq)
         mock_db.commit = AsyncMock(side_effect=RuntimeError("commit failed"))
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-            "app.tasks.scheduler._notify_warning", new=AsyncMock()
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+            "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
         ) as mock_notify:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
@@ -1757,7 +1757,7 @@ class TestDailyRiskScanPagedCommit:
         empty.scalars.return_value.all.return_value = []
         mock_db.execute = AsyncMock(return_value=empty)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl:
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl:
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)
 
@@ -1801,8 +1801,8 @@ class TestDailyRiskScanDedupePattern:
 
         mock_db.execute = AsyncMock(side_effect=_cap)
 
-        with patch("app.tasks.scheduler.AsyncSessionLocal") as mock_sl, patch(
-            "app.tasks.scheduler._notify_warning", new=AsyncMock()
+        with patch("app.tasks.scheduler_risk.AsyncSessionLocal") as mock_sl, patch(
+            "app.tasks.scheduler_risk._notify_warning", new=AsyncMock()
         ):
             mock_sl.return_value.__aenter__ = AsyncMock(return_value=mock_db)
             mock_sl.return_value.__aexit__ = AsyncMock(return_value=None)

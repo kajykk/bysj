@@ -1455,7 +1455,7 @@ class TestP235Round13Batch25Declined:
 
     def test_notify_trio_not_wired(self):
         """`_notify_warning` 四个 handler 块级反向钉 + 各自见证锚点。"""
-        src = self._read("tasks/scheduler.py")
+        src = self._read("tasks/scheduler_support.py")
         tree = ast.parse(src)
         hs = self._handlers_in_func(tree, "_notify_warning")
         assert len(hs) == 4, f"_notify_warning handler 数 {len(hs)}，期望 4"
@@ -1493,7 +1493,7 @@ class TestP235Round13Batch25Declined:
     def test_notify_caller_aggregates_failure(self):
         """调用方见证：`_daily_risk_scan_impl` 检查 `ok` 并汇总 error 上报
         —— 失败对调用方显式，不存在「洗白」形态。"""
-        src = self._read("tasks/scheduler.py")
+        src = self._read("tasks/scheduler_risk.py")
         tree = ast.parse(src)
         fn_src = ""
         for fn in ast.walk(tree):
@@ -1508,7 +1508,7 @@ class TestP235Round13Batch25Declined:
     def test_cleanup_resolve_pair_not_wired(self):
         """`_cleanup_experiment_artifacts_impl` 两个 resolve 失败 handler
         （F 型保守跳过）块级反向钉 + `is_active = True` 见证。"""
-        src = self._read("tasks/scheduler.py")
+        src = self._read("tasks/scheduler_cleanup.py")
         tree = ast.parse(src)
         hs = self._handlers_in_func(tree, "_cleanup_experiment_artifacts_impl")
         markers = {
@@ -1565,7 +1565,7 @@ class TestP235Round13Batch25Declined:
         # ``generic_calls == []`` 会偶发假红（已观察到一次不可复现的 flake）。
         # 改为按**调用栈归属**判定：只有栈上出现本路径所属模块
         # （scheduler / ws）时才算违规。
-        _OWNER_MODULES = ("app/tasks/scheduler.py", "app/core/ws.py")
+        _OWNER_MODULES = ("app/tasks/scheduler_support.py", "app/core/ws.py")
 
         def _record_if_owned(*a, **k):
             frame = sys._getframe(1)
