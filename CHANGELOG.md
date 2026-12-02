@@ -10,6 +10,20 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-02 · W2-1a：闸门 AST 化约定 + read_text 棘轮（Wave 2 开工）
+
+- **普查修正**（backend.md §6 O3 两处过时说法）：p2_11 的 189 处 read_text 中**行号索引为 0**，
+  全仓 40 处 split(...)[N] 形态逐条复核全为运行期数据解析（CSV/CSP/pytest 输出/AST 导入名）——
+  对被测源码的行号锚点 = 0，历史锚点已在历轮 ROUND 符号化（待证 2 关闭）；AST 化存量
+  ast.parse( 178 处（笔记只列 2 处先例）；read_text 实测 464 处 / 68 文件（笔记 473/73 为迁移前口径）。
+- **约定落地**（c7f6301）：docs/GATES_CONVENTION.md（新闸门一律 AST/语义级、存量子串锚「触碰即改」、
+  行号锚禁增）+ backend/tests/test_gate_convention.py 双守门：read_text 总数 ≤ 464（棘轮只许降）+
+  行号锚点 = 0（AST 解析测试文件自身追踪 read_text 变量，检测器双向自检：合成行号锚可抓、
+  运行期解析不误报）。
+- **实测**：守门 2 passed（3.13s）；pytest 收集 7961 → 7963；docs 链接 0 断。
+- **意义**：W2-1b（拆 p2_11 9298 行）/ W2-1c（拆 scheduler.py / predict.py）的形态锁定枷锁解除——
+  拆分期间棘轮强制无新增 read_text，「触碰即改」随拆随升级子串锚。
+- **未验证记账**：子串锚逐条升级是纪律约定，机器只锁总量与行号锚两量；CI 实跑（xdist）以 push 后为准。
 ### 2026-12-02 · W1-5 后续：定时扫描防静默首次实战 + pip-audit 三周红根因闭环
 
 - **notify-failure 首战验证成功**（0af276e 部署后首个 schedule 失败）：11-30 10:57Z Dependency
