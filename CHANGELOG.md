@@ -10,6 +10,22 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-02 · W2-1c（后半）：拆分 predict.py PredictMixin（1382 行 → 5 域 Mixin + 门面组合）
+
+- **拆分**：PredictMixin 16 方法按预测域拆 5 个 Mixin 基类（structured 535 / text 339 /
+  lite 208 / physiological 248 / explain 90 行）+ 门面多继承组合还原同名类（81 行）；
+  _CONFIDENCE_* 常量组与 NonFiniteLiteProbabilityError 跟随主消费者并 re-export 兼容；
+  方法体零内容修改。
+- **import-linter 同步**：3 条 predict -> app.ml.* 豁免精确改指 predict_physiological
+  （唯一 app.ml 延迟导入处），契约测试期望元组同步。
+- **锚点同步 18 处**：gates 13（文件对 x8 + ast.parse 路径 + PT_REL + read_text x4，
+  按锚点字符串域内唯一命中自动映射）+ 测试 patch 5（test_p4 settings 整对象替换 x4 ->
+  predict_text、asyncio.gather -> predict_structured）。
+- **生成器踩坑**：import 裁剪漏 isfrom 标志（纯 import 误生成 from-import）→ ImportError，
+  补标志归零；另有 docstring 三引号、类名双重拼接两处小 bug。
+- **实测**：受影响全集 410P/9F 与基线逐条一致（6 gates 债 + 3 expected_risk 本地环境债）；
+  MRO 冒烟通过；收集 7963 不变；棘轮 464 零变化；predict*.py ruff 全绿。
+- W2-1c 全部完成（前半 scheduler.py 1fb032e + 后半本提交）。
 ### 2026-12-02 · W2-1c（前半）：拆分 scheduler.py（1211 行 → 门面 + 6 域模块）
 
 - **拆分**：facade（309 行，12 个 @celery_app.task 包装器逐字保留 + 兼容 re-export + `__all__`）
