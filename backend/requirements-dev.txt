@@ -45,8 +45,16 @@ bandit>=1.7.8
 
 # SCA (Software Composition Analysis) - SEC-A 依赖项漏洞扫描
 # CI 中通过 dependency-scan.yml 调用, HIGH/CRITICAL 漏洞阻塞 PR 合并
+# W1-5 后续 (2026-12-02, issue #110 根因): safety 移出本文件。
+#   safety 3.8.1 的依赖声明钉死 filelock<4.0,>=3.16.1 (PyPI 元数据原文),
+#   使 pip-audit 对 requirements.txt+dev 的现场解析树被迫落在 filelock
+#   3.32.7 —— 13 个 CVE (CVE-2026-112907..112940 批量披露, 修复版 4.2.1
+#   被钉死够不着), --strict 每周必红 (11-16/11-23/11-30 连续三周);
+#   nltk (PYSEC-2026-3740, 上游无修复) 是 safety 拖入的同型问题第一例。
+#   CI 的 safety job 自行安装 safety, 不装本文件, 移除后交叉验证不受影响;
+#   requirements.lock (纯生产集) 已是 filelock==4.3.2, OSV 审计零漏洞。
+#   本地需要 safety 时手动安装: uv pip install safety
 pip-audit>=2.7.0
-safety>=3.2.0
 
 # Documentation
 mkdocs>=1.5.0
