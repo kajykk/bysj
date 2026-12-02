@@ -10,6 +10,19 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-03 · W2-2：拆分 TextAssessTab.vue（938 行 → 编排层 + text-assess/ 三子组件）
+
+- **拆分**（按既有 structured-steps/ 模式）：TextAssessForm.vue（351 行，表单卡 + 提交/
+  模型概览/草稿 + 分析卡，历史写入改 emit 上抛）、TextAnalyzeResultCard.vue（43 行）、
+  TextAssessResultPanel.vue（543 行，ML 结果区 12 个只读 computed 随展示迁入）；
+  父组件收敛为编排层 94 行（历史 composable + 事件桥接 + 历史卡）。DOM 结构与行为零变化。
+- **样式 scoped 归属**：子组件专属类随迁，card-title 因 scoped 不穿透在子组件内各自复制，
+  card-gap 留父（作用于子组件根节点）。
+- **实测**：目标 4 测试文件 32 用例全绿（含 UserRiskPage.text.test.ts 行为安全网）；
+  前端全量 vitest 123 文件 / 1546 passed / 4 skipped 与基线完全一致；lint 0 errors /
+  144 warnings 零新增；typecheck 棘轮 0/0。行数 938 → 94 + 351 + 543 + 43。
+- **未验证记账**：CI 前端覆盖率 T2 门禁与 Lighthouse 以 push 后为准；三子组件无独立
+  单测（行为由父组件级用例覆盖），独立单测留待覆盖率升档批次。
 ### 2026-12-02 · W2-1c（后半）：拆分 predict.py PredictMixin（1382 行 → 5 域 Mixin + 门面组合）
 
 - **拆分**：PredictMixin 16 方法按预测域拆 5 个 Mixin 基类（structured 535 / text 339 /
