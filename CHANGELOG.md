@@ -10,6 +10,19 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-03 · W2-6（第一处）：打断 core.deps ↔ core.tenant_context 运行期环
+
+- **收敛**：新增中立模块 app/core/tenant_check.py（_check_role_and_tenant +
+  get_request_tenant_id + TENANT_HEADER/TENANT_STATE_KEY 逐字下沉）；deps 两处
+  函数内 lazy import 改顶层单向 import；ROLE_HIERARCHY 定义下沉 contracts.py
+  （deps re-export 兼容）。环变两单向：tenant_context → tenant_check → contracts、
+  deps → tenant_check。认证核心路径。
+- **事故记账**：新模块误名 tenant_guard.py 覆盖 P2-31 引擎层闸门 → git checkout
+  恢复 + 改名 tenant_check.py，docstring 记录职责区分。
+- **实测**：受影响 15 文件 278P/2F 与基线逐条一致（2F = isolation_wiring_gate
+  存量债）；gates 6F/227P 与基线一致；ruff 0；importlinter 契约通过。
+  gates 行号锚 deps.py 204→200（except handler 行）。
+- **未验证记账**：全量 pytest 留 push 前；剩余 7 处 lazy 循环留后续批次。
 ### 2026-12-03 · W2-5（第一阶段）：ESLint 8→9 flat config 迁移 + 依赖树重建
 
 - **迁移**：.eslintrc.cjs/.eslintignore → eslint.config.js（js.recommended + vueTsConfigs
