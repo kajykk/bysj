@@ -124,10 +124,11 @@ ignore_imports = [
     "app.core.model_engine -> app.ml.fusion_engine",
     "app.core.model_engine -> app.ml.fusion_priority_engine",
     "app.core.model_engine -> app.ml.text_analyzer",
-    # app/core/model_engine/predict.py: 推理路径延迟导入 (性能优化, 避免顶层加载 ML 依赖)
-    "app.core.model_engine.predict -> app.ml.model_loader",
-    "app.core.model_engine.predict -> app.ml.data_cleaner",
-    "app.core.model_engine.predict -> app.ml.feature_engineering",
+    # app/core/model_engine/predict_physiological.py (_predict_physiological_sync): 推理路径
+    # 延迟导入 (性能优化, 避免顶层加载 ML 依赖) —— W2-1c 拆分后豁免精确到生理域子模块
+    "app.core.model_engine.predict_physiological -> app.ml.model_loader",
+    "app.core.model_engine.predict_physiological -> app.ml.data_cleaner",
+    "app.core.model_engine.predict_physiological -> app.ml.feature_engineering",
     # ARCH-FIX-2026-10-05: 原先在此豁免
     #   "app.core.model_engine.predict -> app.services.shadow_mode_service"
     # （core → services 的跨层反向依赖，forbidden 契约里 app.services 正是被禁目标）。

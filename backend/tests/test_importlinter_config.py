@@ -54,17 +54,18 @@ class TestImportLinterConfig:
     def test_ignore_imports_covers_known_tech_debt(self) -> None:
         """6 处已知技术债必须显式豁免, 否则 lint-imports 会失败.
 
-        model_engine 包结构化拆分后, 预测路径的延迟导入位于包内 predict 子模块,
-        豁免源模块随之精确到 app.core.model_engine.predict (约束强度不变).
+        model_engine 包结构化拆分后, 预测路径的延迟导入位于生理域子模块
+        (_predict_physiological_sync 是唯一 app.ml 延迟导入处), 豁免源模块随之精确到
+        app.core.model_engine.predict_physiological (约束强度不变, W2-1c 拆分).
         """
         content = _read_pyproject()
         expected_pairs = [
             ("app.core.model_engine", "app.ml.fusion_engine"),
             ("app.core.model_engine", "app.ml.fusion_priority_engine"),
             ("app.core.model_engine", "app.ml.text_analyzer"),
-            ("app.core.model_engine.predict", "app.ml.model_loader"),
-            ("app.core.model_engine.predict", "app.ml.data_cleaner"),
-            ("app.core.model_engine.predict", "app.ml.feature_engineering"),
+            ("app.core.model_engine.predict_physiological", "app.ml.model_loader"),
+            ("app.core.model_engine.predict_physiological", "app.ml.data_cleaner"),
+            ("app.core.model_engine.predict_physiological", "app.ml.feature_engineering"),
         ]
         for src, dst in expected_pairs:
             pair = f"{src} -> {dst}"

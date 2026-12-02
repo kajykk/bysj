@@ -55,7 +55,7 @@ class TestP235Round13Batch26Declined:
 
     LD_REL = "core/model_engine/loading.py"
     RS_REL = "services/risk_service_assessment.py"
-    PT_REL = "core/model_engine/predict.py"
+    PT_REL = "core/model_engine/predict_structured.py"
 
     PRELOAD_WIRED_LOCS = (
         "core.model_engine.loading.preload.missing_file",

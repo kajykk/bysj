@@ -526,15 +526,15 @@ class TestP235SilentDegradationRatchet:
             # ── 第十二轮第六批新增 5 个（含第五批漏登记的 4 个，一并收口）──
             (
                 "core.model_engine.predict.text_ml_all_unavailable",
-                "core/model_engine/predict.py",
+                "core/model_engine/predict_text.py",
             ),
             (
                 "core.model_engine.predict.physiological_model_not_found",
-                "core/model_engine/predict.py",
+                "core/model_engine/predict_physiological.py",
             ),
             (
                 "core.model_engine.predict.physiological_prediction_failed",
-                "core/model_engine/predict.py",
+                "core/model_engine/predict_physiological.py",
             ),
             (
                 "tasks.scheduler.upload_reference_query_failed",

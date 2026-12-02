@@ -204,7 +204,7 @@ class TestShadowModeIntegration:
         engine = MagicMock(spec=PredictMixin)
         engine._shadow_sink = MagicMock()
         # model_engine_predict 在模块级绑定 settings, 需 patch 其自身引用
-        with patch("app.core.model_engine.predict.settings") as mock_settings:
+        with patch("app.core.model_engine.predict_text.settings") as mock_settings:
             mock_settings.shadow_mode_text_enabled = False
             # 调用未绑定方法 (手动传 self)
             PredictMixin._maybe_fire_shadow_predict(
@@ -221,7 +221,7 @@ class TestShadowModeIntegration:
         sink = MagicMock()
         engine._shadow_sink = sink
 
-        with patch("app.core.model_engine.predict.settings") as mock_settings:
+        with patch("app.core.model_engine.predict_text.settings") as mock_settings:
             mock_settings.shadow_mode_text_enabled = True
             mock_settings.shadow_mode_text_sample_rate = 0.25
 
@@ -242,7 +242,7 @@ class TestShadowModeIntegration:
         sink.fire_shadow_predict.side_effect = RuntimeError("sink boom")
         engine._shadow_sink = sink
 
-        with patch("app.core.model_engine.predict.settings") as mock_settings:
+        with patch("app.core.model_engine.predict_text.settings") as mock_settings:
             mock_settings.shadow_mode_text_enabled = True
             mock_settings.shadow_mode_text_sample_rate = 1.0
             # 不应抛异常 (异常被吞掉)
@@ -261,7 +261,7 @@ class TestShadowModeIntegration:
         # 模拟完全没有 _shadow_sink 属性的情况（如旧的 mock 或未走 __init__ 的对象）
         del engine._shadow_sink
 
-        with patch("app.core.model_engine.predict.settings") as mock_settings:
+        with patch("app.core.model_engine.predict_text.settings") as mock_settings:
             mock_settings.shadow_mode_text_enabled = True
             mock_settings.shadow_mode_text_sample_rate = 1.0
             PredictMixin._maybe_fire_shadow_predict(

@@ -356,7 +356,7 @@ class TestP235Round13Batch21Declined:
     def test_scaler_handler_not_wired(self):
         """except 块级反向钉：scaler 加载失败 handler 不得接线（死代码家族），
         且行为锚点（未缩放告警日志）必须在。"""
-        src = (BE / "core/model_engine/predict.py").read_text(encoding="utf-8-sig")
+        src = (BE / "core/model_engine/predict_structured.py").read_text(encoding="utf-8-sig")
         tree = ast.parse(src)
         hits = 0
         for node in ast.walk(tree):
@@ -375,7 +375,7 @@ class TestP235Round13Batch21Declined:
     def test_model_load_handler_explicit_fallback(self):
         """V 型反向钉：模型加载失败 handler 未接线，且 fallback_reason 显式
         赋值必须在（响应可见性前提）。"""
-        src = (BE / "core/model_engine/predict.py").read_text(encoding="utf-8-sig")
+        src = (BE / "core/model_engine/predict_structured.py").read_text(encoding="utf-8-sig")
         tree = ast.parse(src)
         hits = 0
         for node in ast.walk(tree):
@@ -396,7 +396,7 @@ class TestP235Round13Batch21Declined:
     def test_lite_handlers_explicit_fallback(self):
         """V 型反向钉：predict_lite 两个 handler 未接线，且 fallback_reason
         显式写入必须在（P0-5 修复后的显式降级范式）。"""
-        src = (BE / "core/model_engine/predict.py").read_text(encoding="utf-8-sig")
+        src = (BE / "core/model_engine/predict_lite.py").read_text(encoding="utf-8-sig")
         tree = ast.parse(src)
         for anchor in ("lite_model_non_finite_output", "lite_model_unavailable"):
             hits = 0
@@ -424,7 +424,7 @@ class TestP235Round13Batch21Declined:
             "v1.21 注册条目已恢复 —— _run_experimental_v121 外层不再是死代码，"
             "第十二批裁定须重审"
         )
-        src = (BE / "core/model_engine/predict.py").read_text(encoding="utf-8-sig")
+        src = (BE / "core/model_engine/predict_structured.py").read_text(encoding="utf-8-sig")
         for counter in ('"adapter_hit"', '"adapter_miss"'):
             assert counter in src, f"adapter 专用计数器 {counter} 消失 —— M 型裁定前提失效"
 

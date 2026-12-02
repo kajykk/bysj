@@ -40,9 +40,9 @@ class TestP235Round13Batch12Wiring:
     """
 
     PAIRS = (
-        ("core.model_engine.predict.experimental_v123_unavailable", "core/model_engine/predict.py"),
-        ("core.model_engine.predict.lite_calibrator_unavailable", "core/model_engine/predict.py"),
-        ("core.model_engine.predict.lite_calibration_apply_failed", "core/model_engine/predict.py"),
+        ("core.model_engine.predict.experimental_v123_unavailable", "core/model_engine/predict_structured.py"),
+        ("core.model_engine.predict.lite_calibrator_unavailable", "core/model_engine/predict_lite.py"),
+        ("core.model_engine.predict.lite_calibration_apply_failed", "core/model_engine/predict_lite.py"),
     )
 
     # 行为锚点（pin 日志语义而非行号，行号随注释增删漂移）
@@ -116,7 +116,7 @@ class TestP235Round13Batch12Wiring:
         `adapter_miss` 专用计数器已覆盖 v1.24 适配器不可用；v1.21 外层 try 运行时
         不可达。将来若有人"顺手补个计数"，必须先推翻本裁定（并证明可达性/非重复）。
         """
-        tree = ast.parse((BE / "core/model_engine/predict.py").read_text(encoding="utf-8"))
+        tree = ast.parse((BE / "core/model_engine/predict_structured.py").read_text(encoding="utf-8"))
         hits = 0
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):

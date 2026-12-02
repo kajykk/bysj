@@ -125,11 +125,11 @@ class TestP235Round13Batch2Wiring:
     """
 
     PAIRS = (
-        ("core.model_engine.predict.experimental_v121_scaler_fallback", "core/model_engine/predict.py"),
-        ("core.model_engine.predict.shadow_predict_trigger_failed", "core/model_engine/predict.py"),
-        ("core.model_engine.predict.physiological_cleaner_fallback", "core/model_engine/predict.py"),
-        ("core.model_engine.predict.shap_factors_fallback", "core/model_engine/predict.py"),
-        ("core.model_engine.predict.shap_factors_array_fallback", "core/model_engine/predict.py"),
+        ("core.model_engine.predict.experimental_v121_scaler_fallback", "core/model_engine/predict_structured.py"),
+        ("core.model_engine.predict.shadow_predict_trigger_failed", "core/model_engine/predict_text.py"),
+        ("core.model_engine.predict.physiological_cleaner_fallback", "core/model_engine/predict_physiological.py"),
+        ("core.model_engine.predict.shap_factors_fallback", "core/model_engine/predict_explain.py"),
+        ("core.model_engine.predict.shap_factors_array_fallback", "core/model_engine/predict_explain.py"),
         ("services.auto_rollback_service.rollback_savepoint_failed", "services/auto_rollback_service.py"),
     )
 
