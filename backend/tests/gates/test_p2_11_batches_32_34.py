@@ -353,7 +353,7 @@ class TestP235Round13Batch33Wiring:
         (UU_REL, 149, "_validate_mime_type", "G"),  # ROUND_35 L-03 抽公共 helper 致 162→149
         (DBB_REL, 100, "_check_exception_is_connection_failure", "P"),
         (DBB_REL, 109, "_check_exception_is_connection_failure", "P"),
-        (DEPS_REL, 204, "_role_for_request", "G"),
+        (DEPS_REL, 200, "_role_for_request", "G"),  # W2-6 ROLE_HIERARCHY 下沉 contracts 致 204→200
         (FFM_REL, 41, "record_scheduled", "S"),
         (FFM_REL, 77, "_callback", "S"),
         (LOG_REL, 235, "configure_logging", "S"),

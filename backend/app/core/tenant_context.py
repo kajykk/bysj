@@ -31,18 +31,26 @@ from app.core.contracts import (
     USER_ROLE_SUPER_ADMIN,
 )
 from app.core.database import get_db
-from app.core.deps import ROLE_HIERARCHY, get_current_user
+from app.core.deps import get_current_user
+
+# W2-6 循环收敛（2026-12-03）：公共校验/解析逻辑下沉 tenant_check（中立模块），
+# 此处改为单向 import；deps 侧原两处反向 lazy import 同步删除，环已打断
+from app.core.tenant_check import (
+    TENANT_HEADER,
+    TENANT_STATE_KEY,
+    _check_role_and_tenant,
+    get_request_tenant_id,  # noqa: F401 — re-export：api 层经本模块 import 此名
+)
 from app.models.tenant import Tenant
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
-# 请求头名称
-TENANT_HEADER = "X-Tenant-ID"
-
-# request.state 上的属性名
-TENANT_STATE_KEY = "tenant_id"
+# 请求头名称与 request.state 属性名：TENANT_HEADER/TENANT_STATE_KEY 已下沉
+# tenant_check（本模块 re-export 保持既有 import 路径兼容）；
+# TENANT_OBJ_STATE_KEY 为本模块私有
 TENANT_OBJ_STATE_KEY = "_tenant_obj"
+
 
 
 async def tenant_context_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -178,18 +186,6 @@ async def get_current_tenant_id(
     return tenant.id
 
 
-def get_request_tenant_id(request: Request) -> int:
-    """从 request.state 直接读取已解析的 tenant_id（不查库）.
-
-    适用于中间件已解析但无需租户存在性校验的场景。
-    若未设置，返回 DEFAULT_TENANT_ID。
-    """
-    tenant_id = getattr(request.state, TENANT_STATE_KEY, None)
-    if isinstance(tenant_id, int):
-        return tenant_id
-    return DEFAULT_TENANT_ID
-
-
 def enforce_tenant_match(resource_tenant_id: int | None, request_tenant_id: int) -> None:
     """强制校验资源租户与请求租户匹配（防串租）.
 
@@ -218,44 +214,8 @@ def enforce_tenant_match(resource_tenant_id: int | None, request_tenant_id: int)
 # =========================================================================
 
 
-def _check_role_and_tenant(
-    request: Request,
-    current_user: User,
-    allowed: set[str],
-) -> int:
-    """OPT-A6（M-6 修复）：角色层级 + 租户一致性公共校验。
-
-    ``require_role_tenant_scoped`` 与 ``require_platform_admin`` 原各自复制
-    约 20 行相同的"角色校验 + 防串租校验"逻辑，收敛于此消除漂移风险。
-
-    Returns:
-        用户生效租户 ID（供调用方继续做平台租户限定等后续检查）。
-
-    Raises:
-        HTTPException(403): 角色不足或用户租户与请求租户不匹配。
-    """
-    # 1. 角色校验
-    if current_user.role not in ROLE_HIERARCHY:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="权限不足")
-    effective = ROLE_HIERARCHY[current_user.role]
-    if not effective.intersection(allowed):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="权限不足")
-
-    # 2. 租户上下文一致性校验（防串租）
-    request_tenant_id = get_request_tenant_id(request)
-    user_tenant_id = current_user.tenant_id if current_user.tenant_id is not None else DEFAULT_TENANT_ID
-    if user_tenant_id != request_tenant_id:
-        logger.warning(
-            "Tenant confusion blocked: user_tenant=%s, request_tenant=%s, user_id=%s",
-            user_tenant_id,
-            request_tenant_id,
-            current_user.id,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="用户租户与请求租户不匹配",
-        )
-    return user_tenant_id
+# W2-6：_check_role_and_tenant 实现下沉 app/core/tenant_check.py（本模块 re-export），
+# 实现逐字迁移、行为零变化
 
 
 def require_role_tenant_scoped(*roles: str):

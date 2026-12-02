@@ -107,6 +107,21 @@ USER_ROLES: frozenset[str] = frozenset(
     {USER_ROLE_SUPER_ADMIN, USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_USER}
 )
 
+# W2-6 循环收敛（2026-12-03）：ROLE_HIERARCHY 原定义在 deps.py，而 tenant_check
+# （deps ↔ tenant_context 环的中立模块）需要它 —— 下沉至此打断环链。
+# deps.py 保留 re-export，既有 `from app.core.deps import ROLE_HIERARCHY` 路径不变。
+ROLE_HIERARCHY: dict[str, set[str]] = {
+    USER_ROLE_SUPER_ADMIN: {
+        USER_ROLE_SUPER_ADMIN,
+        USER_ROLE_ADMIN,
+        USER_ROLE_COUNSELOR,
+        USER_ROLE_USER,
+    },
+    USER_ROLE_ADMIN: {USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_USER},
+    USER_ROLE_COUNSELOR: {USER_ROLE_COUNSELOR},
+    USER_ROLE_USER: {USER_ROLE_USER},
+}
+
 
 # =========================================================================
 # 5. 用户状态 (User Status) — 集中 models/user.py CheckConstraint 散落定义
@@ -223,6 +238,7 @@ __all__ = [
     "USER_ROLE_COUNSELOR",
     "USER_ROLE_USER",
     "USER_ROLES",
+    "ROLE_HIERARCHY",
     # 用户状态
     "USER_STATUS_ACTIVE",
     "USER_STATUS_INACTIVE",

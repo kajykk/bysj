@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import CacheUnavailableError
 from app.core.contracts import (
     DEFAULT_TENANT_ID,
+    ROLE_HIERARCHY,
     USER_ROLE_ADMIN,
     USER_ROLE_COUNSELOR,
     USER_ROLE_SUPER_ADMIN,
@@ -18,23 +19,19 @@ from app.core.contracts import (
 )
 from app.core.database import get_db
 from app.core.security import decode_token
+
+# W2-6 循环收敛：tenant_context 反向校验逻辑下沉 tenant_check（中立模块），
+# 此处改顶层单向 import，替代原 require_role/require_permission 内两处 lazy import
+from app.core.tenant_check import _check_role_and_tenant
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 # MAINT-P1-003: 角色与状态字面量统一引用 contracts.py 契约常量 (Single Source of Truth)
-ROLE_HIERARCHY: dict[str, set[str]] = {
-    USER_ROLE_SUPER_ADMIN: {
-        USER_ROLE_SUPER_ADMIN,
-        USER_ROLE_ADMIN,
-        USER_ROLE_COUNSELOR,
-        USER_ROLE_USER,
-    },
-    USER_ROLE_ADMIN: {USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_USER},
-    USER_ROLE_COUNSELOR: {USER_ROLE_COUNSELOR},
-    USER_ROLE_USER: {USER_ROLE_USER},
-}
+# W2-6 循环收敛（2026-12-03）：ROLE_HIERARCHY 定义下沉 contracts.py（tenant_check 需要），
+# deps 顶部 `from app.core.contracts import ROLE_HIERARCHY` 直接 re-export，
+# `from app.core.deps import ROLE_HIERARCHY` 既有路径不变
 
 PERMISSION_MATRIX: dict[str, set[str]] = {
     USER_ROLE_USER: {
@@ -228,11 +225,8 @@ def require_role(*roles: str):
         request: Request,
         current_user: Annotated[User, Depends(get_current_user)],
     ) -> User:
-        # 延迟导入：tenant_context 模块级 import 了 core.deps，
-        # 这里若在模块顶层 import 会形成启动期循环依赖。
-        from app.core.tenant_context import _check_role_and_tenant
-
-        # 角色层级校验 + 租户上下文一致性校验（未知角色同样在内部被拒绝）
+        # 角色层级校验 + 租户上下文一致性校验（未知角色同样在内部被拒绝；
+        # W2-6：_check_role_and_tenant 已改顶层 import 自 tenant_check）
         _check_role_and_tenant(request, current_user, allowed)
         return current_user
 
@@ -252,10 +246,8 @@ def require_permission(permission: str):
         request: Request,
         current_user: Annotated[User, Depends(get_current_user)],
     ) -> User:
-        # 延迟导入：tenant_context 模块级 import 了 core.deps。
-        from app.core.tenant_context import _check_role_and_tenant
-
         # 只借用它做「角色已知 + 租户一致」两项校验，不限制角色层级
+        # （W2-6：_check_role_and_tenant 已改顶层 import 自 tenant_check）
         _check_role_and_tenant(request, current_user, set(ROLE_HIERARCHY.keys()))
 
         granted = PERMISSION_MATRIX.get(current_user.role, set())
