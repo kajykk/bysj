@@ -14,6 +14,7 @@
 | [MODEL_REGISTRY.md](../backend/models/MODEL_REGISTRY.md) | 模型世系与交付口径（D5/D6）、生产复现入口、禁止引用项 |
 | [CAPACITY_PLANNING.md](CAPACITY_PLANNING.md) · [RETENTION_REGISTRY.md](RETENTION_REGISTRY.md) | 容量规划 · 数据保留登记 |
 | [test-overview.md](test-overview.md) · [DEMO_CHECKLIST.md](DEMO_CHECKLIST.md) | 测试总览 · 演示清单 |
+| [GATES_CONVENTION.md](GATES_CONVENTION.md) | 闸门 AST 化约定：源码断言的新增/存量/行号锚三条规则与棘轮（W2-1a） |
 | [ARCHIVE_POLICY.md](ARCHIVE_POLICY.md) | 本分层政策 |
 
 ## 2. 评估可信度、安全与论文（答辩 / 论文引用入口）
