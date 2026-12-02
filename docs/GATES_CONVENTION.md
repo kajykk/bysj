@@ -63,8 +63,12 @@ read_text 锚点最重的目标文件（拆分前必须先符号化，W2-1b/c �
 
 ## 5. 与 ROADMAP Wave 2 的衔接
 
-- **W2-1b（拆 `test_p2_11_round11.py`，9298 行 / 43 类 / 214 测试）**：拆分不新增任何
-  read_text（棘轮强制），被拆类若含子串锚按「触碰即改」随拆随升级。
+- **W2-1b 已完成（2026-12-02）**：`tests/test_p2_11_round11.py`（9298 行 / 43 类 / 237 用例）已按主题拆为
+  `tests/gates/` 7 文件（core 9 类收编全部共享符号 + 批次 01_11 / 12_19 / 20_25 / 26_29 / 32_34 / 35_37，
+  最大 1842 行）；两处路径深度修正（REPO parents[2]→parents[3]、tools parent→parents[1]）随拆分落地。
+  实测：拆分前后用例数与失败清单逐条一致（6 失败为 Batch34/35/36 既有债）；收集总数 7963 不变；
+  本文件棘轮基线 464 零变化；ruff tests/gates 8 errors 与原文件同源零新增（CI ruff 只扫 app/，tests/
+  不在阻断范围）。
 - **W2-1c（拆 `scheduler.py` 1057 行 / `predict.py` 1252 行）**：动文件前先跑
   `test_no_line_number_anchors_on_tested_source`（应为绿）；子串锚升级 AST 后再动结构，
   每步全量回归 + 同步锚点 + CHANGELOG ROUND 条目。
