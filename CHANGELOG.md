@@ -10,6 +10,23 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-02 · W2-1b：拆分 test_p2_11_round11.py（9298 行 → tests/gates/ 7 文件）
+
+- **拆分**：git rm 全仓最大测试文件（9298 行 / 43 类 / 237 用例），AST 精确切分按主题落地
+  tests/gates/ 7 文件：core（9 类，收编全部共享符号，原文件头部反假闸门设计说明保留进 docstring）
+  + 批次 01_11 / 12_19 / 20_25 / 26_29 / 32_34 / 35_37（最大 1842 行，负载均衡）。
+- **两处拆分深度修正**：REPO parents[2]→parents[3]（tests/gates/ 深度 +1）；
+  TestP233AuditHelperRatchet 的 tools 路径 parent→parents[1]（定点+注释）。
+- **生成器判定语义**（踩坑记录）：import/常量是否携带按「模块/类级作用域 AST 收集」判定——
+  函数体内被局部 re-import 遮蔽的引用不计入（与 ruff 作用域语义对齐）；常量连带
+  （AUDIT/REGISTRY 依赖 DOCS）显式处理。中间两次矫枉（全树 walk 误报字符串字面量、
+  过度剔除方法体引用致 173 failed）后按「函数体内有同名局部绑定才剔除」收敛。
+- **实测**：gates 全跑 6 failed / 227 passed，失败清单与拆分前基线逐条一致（Batch34/35/36
+  既有债，用例名相同仅路径前缀变化）；用例数 237 前后一致；收集总数 7963 不变；
+  stability baseline 10 passed；gate convention 2 passed（read_text 棘轮 464 零变化）；
+  ruff tests/gates = 8 errors 与原文件 HEAD 版逐一同源零新增（CI ruff 只扫 app/）。
+- **未验证记账**：CI xdist 下 7 文件负载更均衡，以实跑为准；6 个既有失败与 ruff 8 errors
+  为原文件存量债，按「触碰即改」留待后续批次（本次刻意零内容修改保可回滚）。
 ### 2026-12-02 · W2-1a：闸门 AST 化约定 + read_text 棘轮（Wave 2 开工）
 
 - **普查修正**（backend.md §6 O3 两处过时说法）：p2_11 的 189 处 read_text 中**行号索引为 0**，
