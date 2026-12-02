@@ -10,6 +10,23 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-02 · W2-1c（前半）：拆分 scheduler.py（1211 行 → 门面 + 6 域模块）
+
+- **拆分**：facade（309 行，12 个 @celery_app.task 包装器逐字保留 + 兼容 re-export + `__all__`）
+  + scheduler_{support,risk,warning,intervention,archive,observability,cleanup}.py 七域
+  （45–294 行）。任务名保持 `app.tasks.scheduler.<task>` 自动命名，路由表/beat/worker 注册不受影响。
+- **生成器**：模块级作用域 AST 收集 + 名字粒度 import 裁剪 + logger 自动注入；v1 整句携带
+  引发 F401 冗余 ×21 与 logger F821 ×32，v2 归零；8 文件 ast.parse + ruff 0.16.1 严格版全绿。
+- **测试锚点同步 56 处**：test_scheduler.py 42 处 patch 目标随 impl 迁移改指域模块 + 5 处
+  caplog logger 名归域（INFO/DEBUG 两处真红、ERROR/WARNING 两处碰巧过、反向断言一处）；
+  test_resource_cleanup 6 + test_iss02 4 处；gates 10 处 AST 锚按函数归域（_read ×3、
+  DECLINED 元组 ×4、迁移清单、文件对、_OWNER_MODULES）+ 历史注释 1 处。
+- **实测**：受影响全集 438 passed / 6 failed 与基线逐条一致（Batch34/35/36 既有债）；
+  收集 7963 不变；棘轮 464 零变化；stability 10 passed；ruff app/tasks 全绿；
+  tests/gates 8 errors 同源。本地 ruff 0.16.1 对全 app/ 的 19 errors 均在非本次改动文件
+  （与 CI 钉版 0.6.9 的规则差异噪音），不在管辖区。
+- **未验证记账**：CI ruff 0.6.9/mypy 以 push 后 Lint job 为准；celery worker 实际注册
+  12 任务无本地实跑；predict.py（1252 行）为 W2-1c 后半，独立提交。
 ### 2026-12-02 · W2-1b：拆分 test_p2_11_round11.py（9298 行 → tests/gates/ 7 文件）
 
 - **拆分**：git rm 全仓最大测试文件（9298 行 / 43 类 / 237 用例），AST 精确切分按主题落地
