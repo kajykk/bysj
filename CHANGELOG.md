@@ -10,6 +10,24 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-02 · W1-5 后续：定时扫描防静默首次实战 + pip-audit 三周红根因闭环
+
+- **notify-failure 首战验证成功**（0af276e 部署后首个 schedule 失败）：11-30 10:57Z Dependency
+  Security Scan 的 pip-audit 失败 →「Open issue on scheduled scan failure」job success →
+  github-actions[bot] 自动开出 #110（label ci-scan-failure），端到端闭环。
+- **pip-audit 三周红根因**（72453e5）：safety 3.8.1 依赖声明钉死 filelock<4.0,>=3.16.1
+  （PyPI 元数据原文），pip-audit 审计树被迫落在 filelock 3.32.7 → 13 个 CVE
+  （CVE-2026-112907..112940 批量披露，修复版 4.2.1 被钉死够不着）→ --strict exit 1。
+  此前豁免的 nltk（PYSEC-2026-3740）是 safety 拖入的同型第一例。
+- **修复**：safety 移出 requirements-dev.txt（CI safety job 自装不受影响；lock 为纯生产集不动，
+  「lock 重生成后必须跑全量测试」不触发）；nltk 豁免随移除一并删除；现无任何豁免项。
+- **实测**：本地复刻修复前 227 包 / filelock 3.32.7 / 13 CVE / rc=1 → 修复后 219 包 /
+  filelock 4.3.2 / 0 CVE / rc=0（同一镜像同一命令，钉子拔掉 filelock 直上 4.3.2——反证此前
+  3.32.7 为钉子所为而非镜像滞后）。全仓零 import safety；YAML 解析通过。
+- **未验证记账**：CI 实跑待推送后验证；#110 关闭需 owner 登录；本地审计用 OSV 单源
+  （PyPA 漏洞库本机连不上，11-29 尚可达），CI 用默认 PyPA 源，两源对 filelock 结论一致。
+- **附带发现**：11 个 dependabot PR（#99–#109）自 10-19 起 open 无人处置；PR Quality Gates
+  在其上红 = 旧分支树 × CI 现装最新 ruff（Ruff check blocking 失败），rebase 后需复核。
 ### 2026-11-29 · Wave 1 工程卫生批次：xdist 并行、测试树纯化、扫描防静默、生产代码 any 清零
 
 > 承接同日 Wave 0（研究路线图 outputs/research-2026-11-29/00-ROADMAP.md 的第一、二批执行记录，outputs/ 不入库）。
