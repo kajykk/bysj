@@ -10,6 +10,22 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-03 · W2-5（第一阶段）：ESLint 8→9 flat config 迁移 + 依赖树重建
+
+- **迁移**：.eslintrc.cjs/.eslintignore → eslint.config.js（js.recommended + vueTsConfigs
+  .recommended（@vue/eslint-config-typescript 14.9，内含 tseslint 8.74）+ pluginVue
+  flat/recommended）；规则集逐条等价映射，lint 脚本去 --ext。devDeps：eslint ^9.39.5、
+  @vue/eslint-config-typescript ^14.9、@eslint/js + globals 新增、@typescript-eslint/*
+  显式包卸载。
+- **三处 v7→v8/v9 默认差异回置**：no-unused-expressions off（ts8 新增 recommended）、
+  no-unused-vars caughtErrors:'none'（ts8 默认 all）、reportUnusedDisableDirectives off
+  （eslint 9 默认 warn）。扫描面对齐：ignores 补 dist-http/playwright 产物/.mjs/.cjs。
+- **版本钉**：vue-tsc/@vue/language-core 精确钉 3.3.12（lock 重生成推 3.3.14 致
+  NotificationTab v-model 假阳性，检查器行为变化非代码 bug）。BaseChart.vue
+  validExportTypes 改纯类型（v8 类型位置检测，运行时零变化）。
+- **实测**：eslint 0E/144W 与旧基线逐条同型（棘轮 exit 0）；vitest 全量 1546P/4S 与基线
+  一致；typecheck 棘轮 0/0；build 17.27s exit 0。
+- **未验证记账**：Lighthouse 复测（第二阶段）待 dev server 环境；CI lint job 以 push 后为准。
 ### 2026-12-03 · W2-2：拆分 TextAssessTab.vue（938 行 → 编排层 + text-assess/ 三子组件）
 
 - **拆分**（按既有 structured-steps/ 模式）：TextAssessForm.vue（351 行，表单卡 + 提交/
