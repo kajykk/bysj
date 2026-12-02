@@ -159,13 +159,14 @@ const handleSpace = (event: KeyboardEvent) => {
   handleEnter()
 }
 
-const validExportTypes = ['png', 'svg', 'jpeg'] as const
+// v8 no-unused-vars 检出该数组仅作类型使用（运行时从未读取），改为纯类型定义，行为零变化
+type ValidExportType = 'png' | 'svg' | 'jpeg'
 
 defineExpose({
   getInstance: () => chartRef.value?.chart ?? null,
   resize: () => chartRef.value?.resize(),
   setOption: (option: EChartsCoreOption) => chartRef.value?.chart?.setOption(option, true),
-  exportImage: (type: (typeof validExportTypes)[number] = 'png', pixelRatio = 2) => {
+  exportImage: (type: ValidExportType = 'png', pixelRatio = 2) => {
     return chartRef.value?.chart?.getDataURL({ type, pixelRatio })
   },
 })
