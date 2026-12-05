@@ -376,18 +376,14 @@ class TestP235SilentDegradationRatchet:
         )
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)  # type: ignore[attr-defined]
-        # 分类器读 scan 产物；先重跑 scan 保证不是陈旧快照
+        # 直接使用本次 scan 的内存返回值：既保证不是陈旧快照，
+        # 也避免测试调用 main() 重写已跟踪的 scan_p2_35_batch6_result.json。
         scan_spec = importlib.util.spec_from_file_location(
             "scan_p2_35_batch6", tools / "scan_p2_35_batch6.py"
         )
         scan_mod = importlib.util.module_from_spec(scan_spec)
         scan_spec.loader.exec_module(scan_mod)  # type: ignore[attr-defined]
-        scan_mod.main()  # 重新落盘 scan 产物
-        import json as _json
-
-        result = _json.loads(
-            (tools / "scan_p2_35_batch6_result.json").read_text(encoding="utf-8")
-        )
+        result = scan_mod.scan()
         counts: dict[str, int] = {}
         for rec in result["real_list"] + result["probe_list"]:
             p_ = BEPKG / rec["file"]

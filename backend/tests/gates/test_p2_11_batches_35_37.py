@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import pathlib
 
 # 拆分后位于 tests/gates/, 目录深度 +1: 原 parents[2] -> parents[3]
@@ -14,6 +15,28 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 BEPKG = REPO / "backend"
 DOCS = REPO / "docs"
 AUDIT = DOCS / "P2_11_ROUND11_AUDIT.md"
+
+_LOCATOR_PATH = BEPKG / "tests" / "tools" / "p2_11_handler_locator.py"
+_spec = importlib.util.spec_from_file_location("_p2_11_handler_locator_35_37", _LOCATOR_PATH)
+assert _spec is not None and _spec.loader is not None
+_locator = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_locator)
+_locate_except_handler = _locator.locate_except_handler
+
+
+def _locate_candidate(rel: str, line: int, fn_name: str | None, candidates, anchors):
+    peers = [
+        old_line
+        for candidate_rel, old_line, candidate_fn, _bucket in candidates
+        if candidate_rel == rel and candidate_fn == fn_name
+    ]
+    return _locate_except_handler(
+        BEPKG / rel,
+        line,
+        fn_name,
+        peer_lines=peers,
+        anchors=anchors.get((rel, line), ()),
+    )
 
 
 class TestP235Round13Batch35Declined:
@@ -98,6 +121,16 @@ class TestP235Round13Batch35Declined:
         (ANOM_REL, 140, "_detect_impl", "P-跨进程"),
     ]
 
+    ANCHORS = {
+        (OBS_REL, 228): "waiter fallback to stale cache",
+        (METRICS_REL, 871): "model_inference metrics inc failed",
+        (OBSVC_REL, 135): "flush loop error",
+        (ANOM_REL, 140): "failed to inc metric",
+    }
+
+    def _handler(self, rel: str, line: int, fn_name: str | None):
+        return _locate_candidate(rel, line, fn_name, self.CANDIDATES, self.ANCHORS)
+
     # 三个 compute 端点共用的结构化响应键（E1 的判定基准）
     TREND_KEYS = (
         "total_fired",
@@ -122,24 +155,6 @@ class TestP235Round13Batch35Declined:
     def _parse(rel: str) -> ast.AST:
         return ast.parse((BEPKG / rel).read_text(encoding="utf-8-sig"))
 
-    @staticmethod
-    def _handler_at(tree: ast.AST, line: int) -> ast.ExceptHandler:
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.lineno == line:
-                return node
-        raise AssertionError(f"该行没有 except handler（行号漂移）: {line}")
-
-    @staticmethod
-    def _enclosing(tree: ast.AST, line: int) -> str:
-        best: tuple[int, str] | None = None
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.lineno <= line <= (node.end_lineno or node.lineno):
-                    if best is None or node.lineno > best[0]:
-                        best = (node.lineno, node.name)
-        assert best is not None, f"{line} 不在任何函数内"
-        return best[1]
-
     def _walk_app(self):
         for p in (BEPKG / "app").rglob("*.py"):
             yield p
@@ -149,11 +164,8 @@ class TestP235Round13Batch35Declined:
     def test_candidates_present_and_enclosing_func(self):
         """7 条候选全部在位且所属函数未漂移（M14 移除 1 条，原 8 条）。"""
         for rel, line, fn_name, _verdict in self.CANDIDATES:
-            tree = self._parse(rel)
-            handler = self._handler_at(tree, line)
-            assert self._enclosing(tree, line) == fn_name, (
-                f"{rel}:{line} 所属函数漂移：期望 {fn_name}"
-            )
+            handler = self._handler(rel, line, fn_name)
+            assert fn_name is not None, f"{rel}:{line} 缺少函数语义锚点"
             assert handler.type is not None, f"{rel}:{line} 裸 except"
 
     def test_no_wiring_in_any_batch35_handler(self):
@@ -164,8 +176,7 @@ class TestP235Round13Batch35Declined:
         """
         for rel, line, fn_name, _verdict in self.CANDIDATES:
             src = self._read(rel)
-            tree = self._parse(rel)
-            handler = self._handler_at(tree, line)
+            handler = self._handler(rel, line, fn_name)
             seg = ast.get_source_segment(src, handler) or ""
             assert "record_silent_degradation" not in seg, (
                 f"{rel}:{line} ({fn_name}) 出现了接线 —— 本批裁定该条不接，"
@@ -263,23 +274,36 @@ class TestP235Round13Batch35Declined:
     def test_runtime_e2_canary_controller_never_instantiated(self):
         """E2：`CanaryController` 在生产代码中零实例化 ⇒ `_log_comparison` 不可达。"""
         instantiations: list[str] = []
-        log_callers: list[str] = []
+        log_callers: list[tuple[str, str | None, int]] = []
         for p in self._walk_app():
             rel = p.relative_to(BEPKG).as_posix()
             tree = ast.parse(p.read_text(encoding="utf-8-sig"))
+            parents: dict[ast.AST, ast.AST] = {}
+            for parent in ast.walk(tree):
+                for child in ast.iter_child_nodes(parent):
+                    parents[child] = parent
+
+            def _fn_name(node: ast.AST) -> str | None:
+                current = node
+                while current in parents:
+                    current = parents[current]
+                    if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        return current.name
+                return None
+
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                     if node.func.id == "CanaryController":
                         instantiations.append(f"{rel}:{node.lineno}")
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                     if node.func.attr == "_log_comparison":
-                        log_callers.append(f"{rel}:{node.lineno}")
+                        log_callers.append((rel, _fn_name(node), node.lineno))
         assert not instantiations, (
             f"CanaryController 被实例化了 ⇒ 死代码裁定需重估：{instantiations}"
         )
-        assert log_callers == [f"{self.CANARY_REL}:172"], (
-            f"_log_comparison 调用点变了 ⇒ 可达性需重估：{log_callers}"
-        )
+        assert [(rel, fn) for rel, fn, _line in log_callers] == [
+            (self.CANARY_REL, "predict")
+        ], f"_log_comparison 唯一调用点应在 CanaryController.predict：{log_callers}"
 
     def test_runtime_e3_flush_buffer_has_no_production_consumer(self):
         """E3：`_flushed_buffer` 的唯一消费者在生产中零调用（RES-P1-004 死缓冲区）。"""
@@ -322,14 +346,29 @@ class TestP235Round13Batch35Declined:
                 encoding="utf-8-sig"
             )
         )
+        callers = []
+        for node in ast.walk(rsa):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "_schedule_warning_and_intervention"
+            ):
+                callers.append(node)
+        assert len(callers) == 1, (
+            f"_schedule_warning_and_intervention 调用点应恰好 1 处，实际 {len(callers)}"
+        )
         enclosing = None
         for node in ast.walk(rsa):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.lineno <= 274 <= (node.end_lineno or node.lineno):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                node.lineno <= callers[0].lineno <= (node.end_lineno or node.lineno)
+            ):
+                if enclosing is None or node.lineno > enclosing.lineno:
                     enclosing = node
-        assert enclosing is not None and isinstance(enclosing, ast.AsyncFunctionDef), (
-            "调用方不是 async def ⇒ ensure_future 可达 ⇒ 裁定需重估"
-        )
+        assert (
+            enclosing is not None
+            and enclosing.name == "assess_structured"
+            and isinstance(enclosing, ast.AsyncFunctionDef)
+        ), "唯一调用方应仍是 assess_structured 内的 async 路径，否则 ensure_future 可达性需重估"
 
         # ③ 运行时：阻断 metrics 后 register_task 仍不抛
         class _Blocker:
@@ -654,6 +693,17 @@ class TestP235Round13Batch36Wiring:
         ("app/tasks/observability.py", 79, "_flush_lock_stats_impl", "V"),
     ]
 
+    ANCHORS = {
+        (LS_REL, 451): "log sanitizer failed",
+        ("app/ml/model_validation.py", 135): (
+            "degenerate_samples += 1",
+            "continue",
+        ),
+    }
+
+    def _handler(self, rel: str, line: int, fn_name: str | None):
+        return _locate_candidate(rel, line, fn_name, self.CANDIDATES, self.ANCHORS)
+
     # 两个 W 项：本批接线
     WIRED_LINES = {(PRED_REL, 162), (LS_REL, 451)}
 
@@ -672,36 +722,13 @@ class TestP235Round13Batch36Wiring:
 
     # ---- 辅助 ----------------------------------------------------------
 
-    @staticmethod
-    def _handler_at(rel: str, line: int) -> ast.ExceptHandler:
-        tree = ast.parse((BEPKG / rel).read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.lineno == line:
-                return node
-        raise AssertionError(f"{rel}:{line} 处没有 except handler（行号漂移）")
-
-    @staticmethod
-    def _enclosing(rel: str, line: int) -> str:
-        tree = ast.parse((BEPKG / rel).read_text(encoding="utf-8"))
-        best: tuple[int, str] | None = None
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.lineno <= line <= (node.end_lineno or node.lineno):
-                    if best is None or node.lineno > best[0]:
-                        best = (node.lineno, node.name)
-        assert best is not None, f"{rel}:{line} 不在任何函数内"
-        return best[1]
-
     # ---- 存在性 / 反向钉 ------------------------------------------------
 
     def test_candidates_present_and_enclosing_func(self):
         """18 条候选全部在位且所属函数未漂移。"""
         for rel, line, fn_name, _bucket in self.CANDIDATES:
-            handler = self._handler_at(rel, line)
-            actual = self._enclosing(rel, line)
-            assert actual == fn_name, (
-                f"{rel}:{line} 所属函数漂移：期望 {fn_name}，实际 {actual}"
-            )
+            handler = self._handler(rel, line, fn_name)
+            assert fn_name is not None, f"{rel}:{line} 缺少函数语义锚点"
             assert handler.type is not None, f"{rel}:{line} 裸 except"
 
     def test_wiring_only_at_the_two_batch36_handlers(self):
@@ -711,7 +738,7 @@ class TestP235Round13Batch36Wiring:
         """
         for rel, line, fn_name, _bucket in self.CANDIDATES:
             src = (BEPKG / rel).read_text(encoding="utf-8")
-            handler = self._handler_at(rel, line)
+            handler = self._handler(rel, line, fn_name)
             seg = ast.get_source_segment(src, handler) or ""
             has = "record_silent_degradation" in seg
             if (rel, line) in self.WIRED_LINES:
@@ -775,12 +802,14 @@ class TestP235Round13Batch36Wiring:
         """
         src = (BEPKG / "app/ml/scaler.py").read_text(encoding="utf-8")
         tree = ast.parse(src)
-        try_body: list[ast.stmt] = []
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Try):
-                for h in node.handlers:
-                    if h.lineno == 47:
-                        try_body = node.body
+        module_getattr = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "__getattr__"
+        )
+        tries = [node for node in ast.walk(module_getattr) if isinstance(node, ast.Try)]
+        assert len(tries) == 1, f"__getattr__ 内 try 块数量变为 {len(tries)}，需重新核对"
+        try_body = tries[0].body
         kinds = [type(s).__name__ for s in try_body]
         assert kinds == ["ImportFrom", "Assign"], (
             f"scaler.py try 体形态变为 {kinds} ⇒ P 型裁定需重估"
@@ -1050,54 +1079,39 @@ class TestP235Round13Batch37Wiring:
         ("app/api/v1/validation.py", 254, "_cleanup_memory_expired", "D"),
         ("app/api/v1/validation.py", 481, "_execute_validation", "V"),
         ("app/services/model_predict/inference.py", 154, "_fire_shadow_check", "P"),
-        (FUSION_REL, 232, "_log_canary_event", "W"),  # 229→232：population_scope 接线 +3 行
+        (FUSION_REL, 232, "_log_canary_event", "W"),  # 旧行号仅作候选稳定标识
     ]
+
+    ANCHORS = {
+        ("app/services/canary_fallback_monitor.py", 232): "asyncio.CancelledError",
+        ("app/services/canary_fallback_monitor.py", 234): "error during stop",
+        ("app/core/cache.py", 241): "redis client aclose failed",
+        ("app/core/cache.py", 247): "redis pubsub client aclose failed",
+        ("app/main.py", 448): "upload_dir.creation.failed",
+    }
+
+    def _handler(self, rel: str, line: int, fn_name: str | None):
+        return _locate_candidate(rel, line, fn_name, self.CANDIDATES, self.ANCHORS)
 
     WIRED_LINES = {(FUSION_REL, 232)}
 
     # ---- 辅助 ----------------------------------------------------------
 
-    @staticmethod
-    def _handler_at(rel: str, line: int) -> ast.ExceptHandler:
-        tree = ast.parse((BEPKG / rel).read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.lineno == line:
-                return node
-        raise AssertionError(f"{rel}:{line} 处没有 except handler（行号漂移）")
-
-    @staticmethod
-    def _enclosing(rel: str, line: int) -> str | None:
-        tree = ast.parse((BEPKG / rel).read_text(encoding="utf-8"))
-        best: tuple[int, str] | None = None
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.lineno <= line <= (node.end_lineno or node.lineno):
-                    if best is None or node.lineno > best[0]:
-                        best = (node.lineno, node.name)
-        return best[1] if best else None
-
     # ---- 存在性 / 反向钉 ------------------------------------------------
 
     def test_candidates_present_and_enclosing_func(self):
-        """15 条候选全部在位且所属函数未漂移（main.py:444 为模块级）。"""
+        """15 条候选全部在位；旧行号仅作 ID，main.py 候选为模块级。"""
         for rel, line, fn_name, _bucket in self.CANDIDATES:
-            handler = self._handler_at(rel, line)
-            actual = self._enclosing(rel, line)
+            handler = self._handler(rel, line, fn_name)
             if fn_name is None:
-                assert actual is None, (
-                    f"{rel}:{line} 应在模块级，实际在函数 {actual} 内"
-                )
-            else:
-                assert actual == fn_name, (
-                    f"{rel}:{line} 所属函数漂移：期望 {fn_name}，实际 {actual}"
-                )
+                assert rel == "app/main.py", f"{rel}:{line} 的模块级锚点未登记"
             assert handler.type is not None, f"{rel}:{line} 裸 except"
 
     def test_wiring_only_at_the_batch37_handler(self):
         """块级反向钉：接线只允许出现在 fusion:232 这一个 handler 内。"""
         for rel, line, fn_name, _bucket in self.CANDIDATES:
             src = (BEPKG / rel).read_text(encoding="utf-8")
-            handler = self._handler_at(rel, line)
+            handler = self._handler(rel, line, fn_name)
             seg = ast.get_source_segment(src, handler) or ""
             has = "record_silent_degradation" in seg
             if (rel, line) in self.WIRED_LINES:

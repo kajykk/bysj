@@ -109,8 +109,6 @@ def paired_delta_auc_ci(
 
     rng = np.random.RandomState(random_state)
     boots: list[float] = []
-    pos_idx = np.where(y_true == 1)[0]
-    neg_idx = np.where(y_true == 0)[0]
     n = len(y_true)
     for _ in range(n_bootstrap):
         # 成对重采样：两臂用同一套索引，保证配对结构
@@ -193,7 +191,6 @@ def groupwise_kfold_indices(
 
     splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
     folds: list[tuple[np.ndarray, np.ndarray]] = []
-    seen_groups: set[Any] = set()
     for tr, te in splitter.split(np.zeros(len(y_true)), y_true, groups=groups):
         train_groups = set(groups[tr].tolist())
         test_groups = set(groups[te].tolist())

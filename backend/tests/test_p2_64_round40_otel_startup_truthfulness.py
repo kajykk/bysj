@@ -41,7 +41,9 @@ from app.core.startup_status import (
 
 BACKEND = pathlib.Path(__file__).resolve().parents[1]
 MAIN_REL = BACKEND / "app" / "main.py"
-BATCH29_REL = BACKEND / "tests" / "test_p2_11_round11.py"
+# W2-1b：原 test_p2_11_round11.py 已按主题拆入 tests/gates/；递归发现，
+# 既覆盖拆分后的当前路径，也兼容尚未删除的旧路径，不把边界钉回单一文件。
+P2_11_TEST_ROOT = BACKEND / "tests"
 
 
 @pytest.fixture
@@ -362,7 +364,17 @@ class TestBoundaryInterlock:
             f"otel_enabled 出现预期外消费点：{elsewhere}"
         )
 
-        batch29 = BATCH29_REL.read_text(encoding="utf-8")
-        assert "def test_otel_enabled_consumers_locked" in batch29, (
-            "E1 反弱化钉消失 —— 本轮的边界互锁失去引用对象"
+        gate_paths = sorted(P2_11_TEST_ROOT.rglob("test_p2_11*.py"))
+        gate_sources = [
+            path.read_text(encoding="utf-8")
+            for path in gate_paths
+            if "__pycache__" not in path.parts
+        ]
+        assert gate_sources, "未发现任何 P2-11 守门文件（递归发现失效）"
+        assert any(
+            "def test_otel_enabled_consumers_locked" in source
+            for source in gate_sources
+        ), (
+            "E1 反弱化钉消失 —— 本轮的边界互锁失去引用对象；"
+            f"已递归检查 {len(gate_sources)} 个 P2-11 文件"
         )

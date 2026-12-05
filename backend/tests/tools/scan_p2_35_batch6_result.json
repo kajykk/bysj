@@ -1,11 +1,11 @@
 {
-  "real_total": 331,
+  "real_total": 332,
   "real_wired": 109,
   "import_probe": 16,
   "real_list": [
     {
       "file": "app/api/v1/admin.py",
-      "line": 619,
+      "line": 700,
       "handled": [
         "Exception"
       ],
@@ -145,7 +145,7 @@
     },
     {
       "file": "app/api/v1/metrics_helpers.py",
-      "line": 231,
+      "line": 230,
       "handled": [
         "Exception"
       ],
@@ -155,7 +155,7 @@
     },
     {
       "file": "app/api/v1/metrics_helpers.py",
-      "line": 258,
+      "line": 257,
       "handled": [
         "Exception"
       ],
@@ -165,7 +165,7 @@
     },
     {
       "file": "app/api/v1/metrics_helpers.py",
-      "line": 284,
+      "line": 283,
       "handled": [
         "Exception"
       ],
@@ -175,7 +175,7 @@
     },
     {
       "file": "app/api/v1/metrics_helpers.py",
-      "line": 116,
+      "line": 115,
       "handled": [
         "OSError",
         "JSONDecodeError"
@@ -622,7 +622,7 @@
     },
     {
       "file": "app/core/deps.py",
-      "line": 204,
+      "line": 201,
       "handled": [
         "Exception"
       ],
@@ -862,7 +862,7 @@
     },
     {
       "file": "app/core/middlewares.py",
-      "line": 281,
+      "line": 279,
       "handled": [
         "Exception"
       ],
@@ -872,7 +872,7 @@
     },
     {
       "file": "app/core/middlewares.py",
-      "line": 115,
+      "line": 119,
       "handled": [
         "Exception"
       ],
@@ -1105,48 +1105,28 @@
       "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 542,
+      "file": "app/core/model_engine/predict_explain.py",
+      "line": 36,
       "handled": [
         "Exception"
       ],
       "wired": true,
       "fire_and_forget": false,
-      "returns": null
+      "returns": "fallback"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 591,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 731,
+      "file": "app/core/model_engine/predict_explain.py",
+      "line": 69,
       "handled": [
         "Exception"
       ],
       "wired": true,
       "fire_and_forget": false,
-      "returns": null
+      "returns": "fallback"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 759,
-      "handled": [
-        "Exception"
-      ],
-      "wired": true,
-      "fire_and_forget": false,
-      "returns": "self._apply_text_decision_state(fallback, float(fallback.get"
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 928,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 178,
       "handled": [
         "Exception"
       ],
@@ -1155,8 +1135,8 @@
       "returns": "(probability, False)"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 949,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 199,
       "handled": [
         "Exception"
       ],
@@ -1165,38 +1145,8 @@
       "returns": "(probability, False)"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1165,
-      "handled": [
-        "FileNotFoundError"
-      ],
-      "wired": true,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1176,
-      "handled": [
-        "Exception"
-      ],
-      "wired": true,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 474,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1064,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 143,
       "handled": [
         "NonFiniteLiteProbabilityError"
       ],
@@ -1205,8 +1155,8 @@
       "returns": "result"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1074,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 153,
       "handled": [
         "Exception"
       ],
@@ -1215,8 +1165,18 @@
       "returns": "result"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1219,
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 106,
+      "handled": [
+        "FileNotFoundError"
+      ],
+      "wired": true,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 117,
       "handled": [
         "Exception"
       ],
@@ -1225,28 +1185,48 @@
       "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1325,
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 161,
       "handled": [
         "Exception"
       ],
       "wired": true,
       "fire_and_forget": false,
-      "returns": "fallback"
+      "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1358,
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 469,
       "handled": [
         "Exception"
       ],
       "wired": true,
       "fire_and_forget": false,
-      "returns": "fallback"
+      "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 201,
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 519,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 400,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 126,
       "handled": [
         "FileNotFoundError",
         "ValueError"
@@ -1256,8 +1236,8 @@
       "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 212,
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 137,
       "handled": [
         "FileNotFoundError",
         "ValueError"
@@ -1267,8 +1247,8 @@
       "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 438,
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 364,
       "handled": [
         "Exception"
       ],
@@ -1277,8 +1257,28 @@
       "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 766,
+      "file": "app/core/model_engine/predict_text.py",
+      "line": 158,
+      "handled": [
+        "Exception"
+      ],
+      "wired": true,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/model_engine/predict_text.py",
+      "line": 187,
+      "handled": [
+        "Exception"
+      ],
+      "wired": true,
+      "fire_and_forget": false,
+      "returns": "self._apply_text_decision_state(fallback, float(fallback.get"
+    },
+    {
+      "file": "app/core/model_engine/predict_text.py",
+      "line": 194,
       "handled": [
         "Exception"
       ],
@@ -1453,7 +1453,7 @@
     },
     {
       "file": "app/core/rate_limit.py",
-      "line": 142,
+      "line": 166,
       "handled": [
         "Exception"
       ],
@@ -1463,7 +1463,7 @@
     },
     {
       "file": "app/core/rate_limit.py",
-      "line": 198,
+      "line": 222,
       "handled": [
         "RateLimitExceeded"
       ],
@@ -2060,7 +2060,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 59,
+      "line": 63,
       "handled": [
         "Exception"
       ],
@@ -2070,7 +2070,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 102,
+      "line": 106,
       "handled": [
         "Exception"
       ],
@@ -2080,7 +2080,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 111,
+      "line": 115,
       "handled": [
         "Exception"
       ],
@@ -2090,7 +2090,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 273,
+      "line": 315,
       "handled": [
         "Exception"
       ],
@@ -2190,7 +2190,7 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 348,
+      "line": 358,
       "handled": [
         "Exception"
       ],
@@ -2200,7 +2200,7 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 632,
+      "line": 642,
       "handled": [
         "CacheUnavailableError"
       ],
@@ -2210,7 +2210,7 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 687,
+      "line": 697,
       "handled": [
         "PyJWTError",
         "ValueError",
@@ -2497,7 +2497,7 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 119,
+      "line": 124,
       "handled": [
         "Exception"
       ],
@@ -2507,7 +2507,7 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 203,
+      "line": 213,
       "handled": [
         "ConnectionError"
       ],
@@ -2517,13 +2517,23 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 222,
+      "line": 232,
       "handled": [
         "Exception"
       ],
       "wired": true,
       "fire_and_forget": false,
       "returns": "(False, f'Virus scan failed: {exc}')"
+    },
+    {
+      "file": "app/services/file_security_service.py",
+      "line": 128,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
     },
     {
       "file": "app/services/model_predict/fusion.py",
@@ -2718,7 +2728,7 @@
     },
     {
       "file": "app/services/pdf_report_service.py",
-      "line": 69,
+      "line": 45,
       "handled": [
         "Exception"
       ],
@@ -2728,7 +2738,7 @@
     },
     {
       "file": "app/services/pdf_report_service.py",
-      "line": 362,
+      "line": 338,
       "handled": [
         "Exception"
       ],
@@ -2738,7 +2748,7 @@
     },
     {
       "file": "app/services/pdf_report_service.py",
-      "line": 521,
+      "line": 497,
       "handled": [
         "Exception"
       ],
@@ -2839,7 +2849,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 75,
+      "line": 82,
       "handled": [
         "RuntimeError"
       ],
@@ -2849,7 +2859,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 122,
+      "line": 130,
       "handled": [
         "Exception"
       ],
@@ -2859,7 +2869,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 232,
+      "line": 256,
       "handled": [
         "Exception"
       ],
@@ -2869,7 +2879,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 264,
+      "line": 288,
       "handled": [
         "Exception"
       ],
@@ -2879,7 +2889,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 298,
+      "line": 322,
       "handled": [
         "Exception"
       ],
@@ -2889,7 +2899,7 @@
     },
     {
       "file": "app/services/shadow_mode_service.py",
-      "line": 60,
+      "line": 64,
       "handled": [
         "Exception"
       ],
@@ -2899,7 +2909,7 @@
     },
     {
       "file": "app/services/shadow_mode_service.py",
-      "line": 132,
+      "line": 150,
       "handled": [
         "Exception"
       ],
@@ -3194,28 +3204,8 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 141,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 162,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 940,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 74,
       "handled": [
         "Exception"
       ],
@@ -3224,38 +3214,8 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 89,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 113,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 548,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 1039,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 144,
       "handled": [
         "OSError"
       ],
@@ -3264,8 +3224,8 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 1092,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 175,
       "handled": [
         "OSError"
       ],
@@ -3274,8 +3234,8 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 1208,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 291,
       "handled": [
         "OSError"
       ],
@@ -3284,18 +3244,8 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 439,
-      "handled": [
-        "Exception"
-      ],
-      "wired": false,
-      "fire_and_forget": false,
-      "returns": null
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 1032,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 137,
       "handled": [
         "OSError"
       ],
@@ -3304,8 +3254,8 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 1172,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 255,
       "handled": [
         "Exception"
       ],
@@ -3314,8 +3264,8 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 1140,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 223,
       "handled": [
         "Exception"
       ],
@@ -3324,8 +3274,68 @@
       "returns": null
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 1188,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 271,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/tasks/scheduler_risk.py",
+      "line": 274,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/tasks/scheduler_support.py",
+      "line": 123,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/tasks/scheduler_support.py",
+      "line": 144,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/tasks/scheduler_support.py",
+      "line": 71,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/tasks/scheduler_support.py",
+      "line": 95,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/tasks/scheduler_warning.py",
+      "line": 109,
       "handled": [
         "Exception"
       ],
@@ -3347,7 +3357,7 @@
     },
     {
       "file": "app/utils/checksum.py",
-      "line": 155,
+      "line": 157,
       "handled": [
         "OSError"
       ],
@@ -3438,8 +3448,8 @@
       "returns": null
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1172,
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 113,
       "handled": [
         "ImportError"
       ],
@@ -3509,7 +3519,7 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 156,
+      "line": 166,
       "handled": [
         "ImportError"
       ],

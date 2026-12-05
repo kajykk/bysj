@@ -180,8 +180,13 @@ def _model_has_tenant_column(model_name: str) -> bool:
 #     services/observability/query.py
 #   [告警链路] OperationLog 由系统生成，按 fingerprint / id 处理，不按租户切分：
 #     monitoring/dedup.py, monitoring/escalation.py, tasks/alerts.py
-#   [系统任务] seed 数据与定时清理任务，无请求租户上下文：
-#     core/seed.py, tasks/scheduler.py
+#   [系统任务] seed 数据与 Celery beat 定时任务，无 HTTP 请求/租户上下文：
+#     core/seed.py：初始化平台种子数据；
+#     tasks/scheduler_risk.py：每日风险扫描按 role/status 跨租户分页遍历
+#       全部活跃用户，为各用户生成预警，不能限定单一租户；
+#     tasks/scheduler_cleanup.py：全局上传文件清理前读取所有用户头像及
+#       所有租户的 user_file_upload 审计日志，以保护仍被引用的文件。
+#     原 tasks/scheduler.py 已拆为薄任务门面，不再含这些裸查询。
 #   [已鉴权取值] 按已校验的 user_id 取单条，不构成列表越权：
 #     core/ws.py, services/gdpr_service_export.py
 #   [产品决策] 用户名/邮箱全局唯一（注册）：
@@ -215,7 +220,8 @@ UNFILTERED_QUERY_ALLOWLIST: set[str] = {
     "services/observability/aggregate.py",
     "services/observability/query.py",
     "tasks/alerts.py",
-    "tasks/scheduler.py",
+    "tasks/scheduler_cleanup.py",
+    "tasks/scheduler_risk.py",
 }
 
 

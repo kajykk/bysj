@@ -21,13 +21,21 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 # pytest-asyncio 配置
 pytestmark = pytest.mark.asyncio(loop_scope="function")
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND_ROOT.parent
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
+# 仓库根 scripts/ 与 backend/scripts/ 都是命名空间包，部分历史测试还直接导入
+# scripts 下的同级模块。显式补齐两个路径，避免这些用例仅因其他测试先修改
+# sys.path 才被收集/执行（单文件或分组运行时曾整模块 skip）。
+for _script_path in (REPO_ROOT, REPO_ROOT / "scripts"):
+    if str(_script_path) not in sys.path:
+        sys.path.append(str(_script_path))
 
 # AUDIT-2026-09-30-P1-6: 原值 "test-secret-key-for-ci-only" 仅 27 字符，
 # 在模拟 APP_ENV=production 的用例中会撞上新增的密钥强度下限（≥32 字符 / ≥2 类字符）。
@@ -54,9 +62,14 @@ os.environ.setdefault("E2E_USER_PASSWORD", "TestUserPwd-2024-Secure!")
 # _TEST_DB_URL, 不能各自硬编码, 否则 setup_schema 建表写 A 文件、走 app/settings 引擎的
 # fixture 连 B 文件, 全量 no such table。
 _xdist_worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
-_TEST_DB_URL = f"sqlite+aiosqlite:///./test_app_{_xdist_worker}.db"
-if not os.environ.get("TEST_DATABASE_URL"):
-    os.environ["DATABASE_URL"] = _TEST_DB_URL
+# 显式 TEST_DATABASE_URL 优先；同时同步 DATABASE_URL，确保夹具引擎与 app
+# 运行时引擎指向同一个库。否则只设置前者时，建表/清表在 A 库、API 请求
+# 却可能查 B 库，出现间歇性 no such table。未显式指定时保持原有按 worker
+# 分库行为（包括覆盖外部 DATABASE_URL 的既有测试口径）。
+_TEST_DB_URL = os.environ.get("TEST_DATABASE_URL") or (
+    f"sqlite+aiosqlite:///./test_app_{_xdist_worker}.db"
+)
+os.environ["DATABASE_URL"] = _TEST_DB_URL
 
 
 def _bootstrap_libmagic() -> bool:
@@ -111,12 +124,16 @@ def _bootstrap_libmagic() -> bool:
     # 注入替身保证其余用例可运行；上传用例由 collection hook 明确 skip。
     stub = types.ModuleType("magic")
 
+    class MagicException(RuntimeError):
+        """与 python-magic 的异常类型兼容，供上传 fail-closed 分支捕获。"""
+
     def _unavailable(*_args, **_kwargs):
-        raise RuntimeError(
+        raise MagicException(
             "libmagic 不可用：未找到 site-packages/magic/libmagic/magic.mgc。"
             "Windows 安装方式见 docs/test-overview.md#windows-libmagic"
         )
 
+    stub.MagicException = MagicException  # type: ignore[attr-defined]
     stub.from_buffer = _unavailable  # type: ignore[attr-defined]
     stub.from_file = _unavailable  # type: ignore[attr-defined]
     # 给替身一个合法的 __spec__：任何后续 importlib.util.find_spec("magic")
@@ -296,9 +313,11 @@ def _reset_global_executors():
     yield
 
 
-import os as _os
-SQLALCHEMY_DATABASE_URL = _os.environ.get("TEST_DATABASE_URL", _TEST_DB_URL)
-engine = create_async_engine(SQLALCHEMY_DATABASE_URL, future=True)
+SQLALCHEMY_DATABASE_URL = _TEST_DB_URL
+# 测试夹具用多个 asyncio.run() 分别建连、清理和关闭；若使用默认连接池，
+# 连接会跨事件循环复用，既可能带入前一循环的事务状态，也会在会话结束时
+# 遗留 aiosqlite worker。NullPool 让连接在每次 close 后真正释放。
+engine = create_async_engine(SQLALCHEMY_DATABASE_URL, future=True, poolclass=NullPool)
 # P2-31：与生产引擎（app/core/database.py）同步安装租户隔离执行层闸门。
 # 测试引擎不装，「绕过机制即红」的反向闸门就没有被测对象。
 from app.core.tenant_guard import install_tenant_guard  # noqa: E402

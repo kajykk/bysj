@@ -24,6 +24,34 @@ NEGATIVE_LABEL_THRESHOLD = 0.2
 HIGH_FUSED_SCORE_REVIEW_THRESHOLD = 0.65
 
 
+def persistent_text_risk_level(result: dict[str, Any]) -> int:
+    """把文本响应转换为数据库所需的非空风险等级。
+
+    API 保留 ``None=未判定``；但 risk_assessments.risk_level 非空，且预警、
+    干预和趋势逻辑以整数比较。疑似/高风险必须分别使用至少 1/3 的保守下限，
+    不能用 ``or 0`` 把待复核信号写成“无风险”。第三人称且没有其他复核原因
+    时不因转述升级；已有明确危机/高分原因时保留复核下限。
+    """
+    raw_level = result.get("risk_level")
+    level = int(raw_level) if raw_level is not None else 0
+    if raw_level is not None:
+        return level
+
+    reasons = set(result.get("review_reasons") or [])
+    third_person_only = bool(result.get("third_person_matches")) and not bool(
+        result.get("crisis_detected")
+    )
+    if third_person_only and not reasons:
+        return 0
+
+    state = result.get("text_decision_state")
+    if state == "high_risk":
+        return max(level, 3)
+    if state == "suspect" or result.get("requires_human_review") or reasons:
+        return max(level, 1)
+    return level
+
+
 def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, float(value)))
 

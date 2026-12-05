@@ -43,11 +43,19 @@ export interface AssessmentRecordItem {
   detail?: string
 }
 
+export interface WarningEffectiveSettings {
+  threshold_level?: boolean
+  quiet_hours?: boolean
+  notify_channels?: boolean
+}
+
 export interface WarningSettingData {
   notify_channels: Record<string, boolean> | null
   threshold_level: number
   quiet_hours_start: string | null
   quiet_hours_end: string | null
+  effective?: WarningEffectiveSettings | null
+  not_effective_notice?: string | null
 }
 
 export interface ContentItem {

@@ -9,10 +9,10 @@ from dotenv import load_dotenv
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.contracts import USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_USER
 from app.core.database import AsyncSessionLocal
 from app.core.pii_crypto import compute_blind_index
 from app.core.security import get_password_hash
-from app.core.contracts import (USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_USER)
 from app.models import (
     EducationContent,
     InterventionPlan,

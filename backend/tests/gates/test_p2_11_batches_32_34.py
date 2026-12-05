@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import pathlib
 
 # 拆分后位于 tests/gates/, 目录深度 +1: 原 parents[2] -> parents[3]
@@ -14,6 +15,28 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 BEPKG = REPO / "backend"
 DOCS = REPO / "docs"
 AUDIT = DOCS / "P2_11_ROUND11_AUDIT.md"
+
+_LOCATOR_PATH = BEPKG / "tests" / "tools" / "p2_11_handler_locator.py"
+_spec = importlib.util.spec_from_file_location("_p2_11_handler_locator_32_34", _LOCATOR_PATH)
+assert _spec is not None and _spec.loader is not None
+_locator = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_locator)
+_locate_except_handler = _locator.locate_except_handler
+
+
+def _locate_candidate(rel: str, line: int, fn_name: str | None, candidates, anchors):
+    peers = [
+        old_line
+        for candidate_rel, old_line, candidate_fn, _bucket in candidates
+        if candidate_rel == rel and candidate_fn == fn_name
+    ]
+    return _locate_except_handler(
+        BEPKG / rel,
+        line,
+        fn_name,
+        peer_lines=peers,
+        anchors=anchors.get((rel, line), ()),
+    )
 
 
 class TestP235Round13Batch32Wiring:
@@ -70,38 +93,22 @@ class TestP235Round13Batch32Wiring:
         (IDM_REL, 112, "dismiss_idempotent_call", "W"),
     ]
 
+    # 仅在同函数当前 handler 数多于本批历史候选时需要语义消歧。
+    ANCHORS = {
+        (IDM_REL, 76): "begin failed",
+    }
+
+    def _handler(self, rel: str, line: int, fn_name: str | None):
+        return _locate_candidate(rel, line, fn_name, self.CANDIDATES, self.ANCHORS)
+
     def _read(self, rel: str) -> str:
         return (BEPKG / rel).read_text(encoding="utf-8")
 
-    @staticmethod
-    def _handler_at(rel_path: pathlib.Path, line: int) -> ast.ExceptHandler:
-        tree = ast.parse(rel_path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.lineno == line:
-                return node
-        raise AssertionError(f"{rel_path.name}:{line} 处没有 except handler（行号漂移）")
-
-    @staticmethod
-    def _enclosing(rel_path: pathlib.Path, line: int) -> str:
-        tree = ast.parse(rel_path.read_text(encoding="utf-8"))
-        best: tuple[int, str] | None = None
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.lineno <= line <= (node.end_lineno or node.lineno):
-                    if best is None or node.lineno > best[0]:
-                        best = (node.lineno, node.name)
-        assert best is not None, f"{rel_path.name}:{line} 不在任何函数内"
-        return best[1]
-
     def test_candidates_present_and_enclosing_func(self):
-        """15 条候选全部在位且所属函数未漂移（行号以接线后落盘文本为准）。"""
+        """15 条候选全部在位；旧行号仅作 ID，当前位置由 AST 作用域/锚点确定。"""
         for rel, line, fn_name, _bucket in self.CANDIDATES:
-            p = BEPKG / rel
-            handler = self._handler_at(p, line)
-            actual = self._enclosing(p, line)
-            assert actual == fn_name, (
-                f"{rel}:{line} 所属函数漂移：期望 {fn_name}，实际 {actual}"
-            )
+            handler = self._handler(rel, line, fn_name)
+            assert fn_name is not None, f"{rel}:{line} 缺少函数语义锚点"
             assert handler.type is not None, f"{rel}:{line} 裸 except"
 
     def test_wiring_only_at_load_json_and_three_collectors(self):
@@ -113,7 +120,7 @@ class TestP235Round13Batch32Wiring:
         """
         for rel, line, fn_name, _bucket in self.CANDIDATES:
             src = self._read(rel)
-            handler = self._handler_at(BEPKG / rel, line)
+            handler = self._handler(rel, line, fn_name)
             seg = ast.get_source_segment(src, handler) or ""
             has = "record_silent_degradation" in seg
             already_wired = (
@@ -365,6 +372,15 @@ class TestP235Round13Batch33Wiring:
         (PJS_REL, 129, "_cleanup_expired", "D"),
     ]
 
+    ANCHORS = {
+        (SCHEMAS_REL, 63): "非 IP 格式",
+        (SCHEMAS_REL, 68): "URL 安全校验解析失败",
+        (MAIL_REL, 241): ("last_exc = exc", "SMTP send attempt"),
+    }
+
+    def _handler(self, rel: str, line: int, fn_name: str | None):
+        return _locate_candidate(rel, line, fn_name, self.CANDIDATES, self.ANCHORS)
+
     WIRED_FUNCS = ("_validate_mime_type",)
 
     LOCATION = "api.user_upload.validate_mime_type"
@@ -373,35 +389,11 @@ class TestP235Round13Batch33Wiring:
     def _read(self, rel: str) -> str:
         return (BEPKG / rel).read_text(encoding="utf-8")
 
-    @staticmethod
-    def _handler_at(rel_path: pathlib.Path, line: int) -> ast.ExceptHandler:
-        tree = ast.parse(rel_path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.lineno == line:
-                return node
-        raise AssertionError(f"{rel_path.name}:{line} 处没有 except handler（行号漂移）")
-
-    @staticmethod
-    def _enclosing(rel_path: pathlib.Path, line: int) -> str:
-        tree = ast.parse(rel_path.read_text(encoding="utf-8"))
-        best: tuple[int, str] | None = None
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.lineno <= line <= (node.end_lineno or node.lineno):
-                    if best is None or node.lineno > best[0]:
-                        best = (node.lineno, node.name)
-        assert best is not None, f"{rel_path.name}:{line} 不在任何函数内"
-        return best[1]
-
     def test_candidates_present_and_enclosing_func(self):
-        """15 条候选全部在位且所属函数未漂移。"""
+        """15 条候选全部在位；旧行号仅作 ID，当前位置由 AST 作用域/锚点确定。"""
         for rel, line, fn_name, _bucket in self.CANDIDATES:
-            p = BEPKG / rel
-            handler = self._handler_at(p, line)
-            actual = self._enclosing(p, line)
-            assert actual == fn_name, (
-                f"{rel}:{line} 所属函数漂移：期望 {fn_name}，实际 {actual}"
-            )
+            handler = self._handler(rel, line, fn_name)
+            assert fn_name is not None, f"{rel}:{line} 缺少函数语义锚点"
             assert handler.type is not None, f"{rel}:{line} 裸 except"
 
     def test_wiring_only_at_validate_mime_type(self):
@@ -413,7 +405,7 @@ class TestP235Round13Batch33Wiring:
         """
         for rel, line, fn_name, _bucket in self.CANDIDATES:
             src = self._read(rel)
-            handler = self._handler_at(BEPKG / rel, line)
+            handler = self._handler(rel, line, fn_name)
             seg = ast.get_source_segment(src, handler) or ""
             has = "record_silent_degradation" in seg
             if fn_name in self.WIRED_FUNCS:
@@ -765,6 +757,17 @@ class TestP235Round13Batch34Wiring:
         (RL_REL, 198, "__call__", "F"),
     ]
 
+    ANCHORS = {
+        (DEDUP_REL, 97): "该条不参与去重",
+        (DEDUP_REL, 105): "告警 detail 解析失败计数上报失败",
+        (RAR_REL, 136): "asyncio.CancelledError",
+        (RAR_REL, 138): "error during stop",
+        (ADMIN_REL, 619): "回填危机事件导出审计日志失败",
+    }
+
+    def _handler(self, rel: str, line: int, fn_name: str | None):
+        return _locate_candidate(rel, line, fn_name, self.CANDIDATES, self.ANCHORS)
+
     # 两个 W 项：本批接线 + 第六批复核
     WIRED_LINES = {(AGG_REL, 38), (AGG_REL, 484)}
 
@@ -790,36 +793,13 @@ class TestP235Round13Batch34Wiring:
     def _tree(rel: str) -> ast.AST:
         return ast.parse((BEPKG / rel).read_text(encoding="utf-8"))
 
-    @staticmethod
-    def _handler_at(rel: str, line: int) -> ast.ExceptHandler:
-        tree = ast.parse((BEPKG / rel).read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.lineno == line:
-                return node
-        raise AssertionError(f"{rel}:{line} 处没有 except handler（行号漂移）")
-
-    @staticmethod
-    def _enclosing(rel: str, line: int) -> str:
-        tree = ast.parse((BEPKG / rel).read_text(encoding="utf-8"))
-        best: tuple[int, str] | None = None
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if node.lineno <= line <= (node.end_lineno or node.lineno):
-                    if best is None or node.lineno > best[0]:
-                        best = (node.lineno, node.name)
-        assert best is not None, f"{rel}:{line} 不在任何函数内"
-        return best[1]
-
     # ---- 存在性 / 反向钉 ------------------------------------------------
 
     def test_candidates_present_and_enclosing_func(self):
         """12 条候选全部在位且所属函数未漂移。"""
         for rel, line, fn_name, _bucket in self.CANDIDATES:
-            handler = self._handler_at(rel, line)
-            actual = self._enclosing(rel, line)
-            assert actual == fn_name, (
-                f"{rel}:{line} 所属函数漂移：期望 {fn_name}，实际 {actual}"
-            )
+            handler = self._handler(rel, line, fn_name)
+            assert fn_name is not None, f"{rel}:{line} 缺少函数语义锚点"
             assert handler.type is not None, f"{rel}:{line} 裸 except"
 
     def test_wiring_only_at_the_two_aggregate_handlers(self):
@@ -829,7 +809,7 @@ class TestP235Round13Batch34Wiring:
         """
         for rel, line, fn_name, _bucket in self.CANDIDATES:
             src = (BEPKG / rel).read_text(encoding="utf-8")
-            handler = self._handler_at(rel, line)
+            handler = self._handler(rel, line, fn_name)
             seg = ast.get_source_segment(src, handler) or ""
             has = "record_silent_degradation" in seg
             if (rel, line) in self.WIRED_LINES:

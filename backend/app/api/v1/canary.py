@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.exceptions import ServiceError
 from app.core.openapi_responses import COMMON_ERROR_RESPONSES
 from app.core.rate_limit import limiter
 from app.core.response import ok
@@ -21,7 +22,6 @@ from app.schemas.canary import (
 from app.schemas.common import ApiResponse
 from app.services.canary_manager import canary_manager
 
-from app.core.exceptions import ServiceError
 router = APIRouter(prefix="/canary", tags=["canary"])
 
 

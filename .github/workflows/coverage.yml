@@ -75,7 +75,14 @@ jobs:
           #   conftest 已按 PYTEST_XDIST_WORKER 分库（test_app_gwN.db，两条引擎同一文件）。
           # --dist loadfile：按文件分发，保留文件内执行顺序，语义最接近串行；
           #   稳定后可切 --dist load 换更高并行度。回滚 = 删掉下面两行。
+          # Schemathesis 仅用于 tests/contract；其 xdist controller hook 在 worker
+          # 异常退出时会读取尚不存在的 node.workeroutput，导致全量非契约会话被
+          # INTERNALERROR 中断。非契约任务显式禁用，契约任务仍在独立 job 运行。
+          # 目录级排除不能省：tests/contract 中既有 Schemathesis 用例，也有
+          # 普通 TestClient 契约用例，仅靠 pytestmark 无法被 -m 完整排除。
           pytest tests/ -m "not contract" \
+            --ignore=tests/contract \
+            -p no:schemathesis \
             -n auto \
             --dist loadfile \
             --maxfail=0 \

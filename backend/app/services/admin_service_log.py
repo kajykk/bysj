@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app.core.contracts import (USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_SUPER_ADMIN, USER_ROLE_USER)
+from app.core.contracts import USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_SUPER_ADMIN, USER_ROLE_USER
 from app.models.admin import OperationLog
 from app.models.user import User
 

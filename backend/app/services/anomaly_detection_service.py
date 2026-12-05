@@ -42,9 +42,9 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.contracts import USER_ROLE_ADMIN, USER_ROLE_COUNSELOR
 from app.core.database import _is_sqlite
 from app.core.degradation import record_silent_degradation
-from app.core.contracts import (USER_ROLE_ADMIN, USER_ROLE_COUNSELOR)
 from app.models.admin import OperationLog
 
 logger = logging.getLogger(__name__)

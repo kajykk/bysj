@@ -107,6 +107,8 @@ TEXT_TEST_CASES: list[dict[str, Any]] = [
         "text": "最近压力很大，睡不好，学习效率很低。",
         # TF-IDF 模型当前输出为 0，需后续优化文本模型
         "expected_level_range": [0, 1, 2],
+        # D2：疑似概率允许保持“未判定”，但必须强制人工复核。
+        "allow_ungraded_suspect": True,
         "crisis_detected": False,
     },
     {
@@ -114,6 +116,8 @@ TEXT_TEST_CASES: list[dict[str, Any]] = [
         "text": "对什么都没兴趣，整天很难受。",
         # TF-IDF 模型当前输出为 0，需后续优化文本模型
         "expected_level_range": [0, 1, 2, 3],
+        # D2：疑似概率允许保持“未判定”，但必须强制人工复核。
+        "allow_ungraded_suspect": True,
         "crisis_detected": False,
     },
     {

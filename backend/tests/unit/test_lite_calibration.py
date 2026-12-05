@@ -118,7 +118,8 @@ class TestLiteCalibrationMath:
 
     def test_disabled_switch_keeps_raw_probability(self, engine):
         with self._patch_loader(engine, _fit_platt_fixture()), patch(
-            "app.core.model_engine.predict.settings.lite_calibration_enabled", False
+            # W2-1c 拆分：settings 消费在 predict_lite 域模块（单例 setattr 等效，路径须可解析到 settings 属性）
+            "app.core.model_engine.predict_lite.settings.lite_calibration_enabled", False
         ):
             p, flag = _run(engine._apply_lite_calibration(0.42))
         assert flag is False
@@ -204,7 +205,8 @@ class TestPredictLiteCalibrationBehavior:
 
     def test_result_carries_probability_calibrated_flag(self, engine_with_models):
         with patch(
-            "app.core.model_engine.predict.settings.lite_calibration_enabled", True
+            # W2-1c 拆分：settings 消费在 predict_lite 域模块（单例 setattr 等效，路径须可解析到 settings 属性）
+            "app.core.model_engine.predict_lite.settings.lite_calibration_enabled", True
         ):
             result = _run(
                 engine_with_models.predict_lite(
@@ -223,7 +225,8 @@ class TestPredictLiteCalibrationBehavior:
 
     def test_calibration_disabled_keeps_flag_false(self, engine_with_models):
         with patch(
-            "app.core.model_engine.predict.settings.lite_calibration_enabled", False
+            # W2-1c 拆分：settings 消费在 predict_lite 域模块（单例 setattr 等效，路径须可解析到 settings 属性）
+            "app.core.model_engine.predict_lite.settings.lite_calibration_enabled", False
         ):
             result = _run(
                 engine_with_models.predict_lite(

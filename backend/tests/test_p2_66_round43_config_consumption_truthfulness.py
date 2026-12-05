@@ -28,7 +28,7 @@ APP = BACKEND / "app"
 
 CONFIG_REL = "app/core/config.py"
 INFERENCE_REL = "app/core/model_engine/inference.py"
-PREDICT_REL = "app/core/model_engine/predict.py"
+PREDICT_LITE_REL = "app/core/model_engine/predict_lite.py"
 SHADOW_REL = "app/services/shadow_comparison_service.py"
 
 # 唯一允许零消费的字段（显式裁定，不是漏做）
@@ -134,7 +134,7 @@ class TestDefaultsUnchanged:
 
 class TestThresholdWiringStructure:
     def test_predict_lite_reads_setting_without_literal(self):
-        fn = _func(ast.parse(_read(PREDICT_REL)), "predict_lite")
+        fn = _func(ast.parse(_read(PREDICT_LITE_REL)), "predict_lite")
         assert "route_lite_min_text_length" in _attrs(fn), (
             "predict_lite 不再读取 settings.route_lite_min_text_length"
         )
@@ -298,7 +298,7 @@ class TestConfigConsumptionRatchet:
         )
         lite_reads = consumed.get("route_lite_min_text_length") or []
         files = {c.rsplit(":", 1)[0] for c in lite_reads}
-        assert {INFERENCE_REL, PREDICT_REL} <= files, (
+        assert {INFERENCE_REL, PREDICT_LITE_REL} <= files, (
             f"route_lite_min_text_length 的读取点应覆盖路由与预测两处：{sorted(files)}"
         )
 

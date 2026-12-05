@@ -32,7 +32,15 @@ alert: {
       reset: '重置',
       loadFailed: '预警设置加载失败',
       saveFailed: '保存失败',
-      saved: '预警设置已保存'
+      saved: '预警设置已保存；请以页面展示的生效状态为准',
+      thresholdEffective: '阈值设置已生效，参与预警判定',
+      thresholdNotEffective: '未生效·仅保存，不参与预警判定',
+      quietHoursEffective: '免打扰已生效',
+      quietHoursNotEffective: '未生效·仅保存，免打扰时段不参与实际分发',
+      channelsEffective: '渠道过滤已生效',
+      channelsNotEffective: '未生效·仅保存，渠道选择不参与实际分发',
+      statusUnknown: '生效状态以服务端为准',
+      unknownNotice: '服务端未返回完整的生效状态；生效状态以服务端为准，请勿将已保存理解为已生效。'
     },
     binding: {
       title: '咨询师绑定',
@@ -161,15 +169,11 @@ alert: {
     },
     crisis: {
       title: '危机资源',
-      desc: '遇到紧急心理危机时，请立即联系以下资源获取帮助。',
-      hotline: '心理援助热线',
-      hotlineNumber: '400-161-9995',
-      hotlineDesc: '全国 24 小时免费心理危机干预热线',
-      doctor: '紧急联系医生',
-      doctorName: '李医生',
-      doctorDesc: '您的主治医师 / 咨询师',
-      doctorPhone: '138-0000-0000',
-      call: '拨打'
+      desc: '如遇紧急心理危机或人身危险，请优先保障自身安全，并通过以下通用渠道求助。',
+      emergencyTitle: '即时人身危险：联系当地急救或警方',
+      emergencyNumber: '120 / 110',
+      emergencyDesc: '在中国大陆，如遇即时人身危险、严重自伤或无法保证安全，请立即拨打 120 急救或 110 报警；其他地区请联系当地急救或警方。',
+      supportDesc: '你也可以联系学校心理中心、可信亲友或专业心理机构。本页面不代表本机构已配置医生或热线；如已有咨询师，请通过既有官方渠道联系。'
     }
   },
   userModelTraining: {
@@ -1112,15 +1116,10 @@ dialogTitle: '危机预警',
     detectedTitle: '检测到危机表达',
     detectedSubtitle: '系统检测到文本中包含可能的自伤或自杀相关表达，请立即关注。',
     seekHelp: '如果您正处于危机中，请立即寻求帮助：',
-    hotlines: {
-      national24h: '全国24小时心理援助热线',
-      national24hNumber: '400-161-9995',
-      beijingCrisis: '北京心理危机研究与干预中心',
-      beijingCrisisNumber: '010-82951332',
-      lifeLine: '生命热线',
-      lifeLineNumber: '400-821-1215'
-    },
-    contactNearby: '您也可以联系身边的亲友、老师或学校心理咨询中心获取帮助。',
+    emergencyTitle: '即时人身危险：联系当地急救或警方',
+    emergencyNumber: '120 / 110',
+    emergencyDesc: '在中国大陆，如遇即时人身危险或无法保证安全，请立即拨打 120 急救或 110 报警；其他地区请联系当地急救或警方。',
+    contactNearby: '您也可以联系学校心理中心、可信亲友或专业心理机构。本提示不代表本机构已配置医生或热线。',
     acknowledge: '我已了解，继续浏览'
   },
   riskFormatter: {

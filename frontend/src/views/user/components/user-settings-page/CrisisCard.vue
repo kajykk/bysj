@@ -8,52 +8,21 @@
     </p>
 
     <div class="crisis-list">
-      <div class="crisis-item crisis-item--hotline">
+      <div class="crisis-item crisis-item--emergency">
         <div class="crisis-main">
           <div class="crisis-head">
-            <span class="crisis-name">{{ t('userSettings.crisis.hotline') }}</span>
-            <span class="crisis-number">{{ t('userSettings.crisis.hotlineNumber') }}</span>
+            <span class="crisis-name">{{ t('userSettings.crisis.emergencyTitle') }}</span>
+            <span class="crisis-number">{{ t('userSettings.crisis.emergencyNumber') }}</span>
           </div>
           <p class="crisis-desc">
-            {{ t('userSettings.crisis.hotlineDesc') }}
+            {{ t('userSettings.crisis.emergencyDesc') }}
           </p>
         </div>
-        <a
-          class="crisis-call"
-          :href="`tel:${telHref(t('userSettings.crisis.hotlineNumber'))}`"
-        >
-          <el-button
-            type="danger"
-            size="small"
-          >
-            {{ t('userSettings.crisis.call') }}
-          </el-button>
-        </a>
-      </div>
-
-      <div class="crisis-item crisis-item--doctor">
-        <div class="crisis-main">
-          <div class="crisis-head">
-            <span class="crisis-name">{{ t('userSettings.crisis.doctor') }}</span>
-            <span class="crisis-number">{{ t('userSettings.crisis.doctorPhone') }}</span>
-          </div>
-          <p class="crisis-desc">
-            {{ t('userSettings.crisis.doctorName') }} · {{ t('userSettings.crisis.doctorDesc') }}
-          </p>
-        </div>
-        <a
-          class="crisis-call"
-          :href="`tel:${telHref(t('userSettings.crisis.doctorPhone'))}`"
-        >
-          <el-button
-            type="primary"
-            size="small"
-          >
-            {{ t('userSettings.crisis.call') }}
-          </el-button>
-        </a>
       </div>
     </div>
+    <p class="crisis-support">
+      {{ t('userSettings.crisis.supportDesc') }}
+    </p>
   </el-card>
 </template>
 
@@ -62,8 +31,6 @@ defineOptions({ name: 'CrisisCard' })
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-
-const telHref = (raw: string): string => raw.replace(/[^\d+]/g, '')
 </script>
 
 <style scoped>
@@ -94,12 +61,8 @@ const telHref = (raw: string): string => raw.replace(/[^\d+]/g, '')
   border-left: 3px solid transparent;
 }
 
-.crisis-item--hotline {
+.crisis-item--emergency {
   border-left-color: var(--danger-color);
-}
-
-.crisis-item--doctor {
-  border-left-color: var(--primary-color);
 }
 
 .crisis-main {
@@ -133,23 +96,17 @@ const telHref = (raw: string): string => raw.replace(/[^\d+]/g, '')
   line-height: 1.5;
 }
 
-.crisis-call {
-  flex-shrink: 0;
-  text-decoration: none;
-}
-
-.crisis-call :deep(.el-button) {
-  margin-left: 0;
+.crisis-support {
+  margin: var(--spacing-md) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.6;
 }
 
 @media (max-width: 480px) {
   .crisis-item {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .crisis-call {
-    align-self: flex-start;
   }
 }
 </style>

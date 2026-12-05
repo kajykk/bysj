@@ -139,6 +139,45 @@ async def test_duplicate_running_null_route_prefix_rejected():
 
 
 @pytest.mark.asyncio
+async def test_query_tolerates_legacy_duplicate_running_rows_with_latest_first():
+    """真实 SQL 仍须对历史重复 RUNNING 做确定性排序和 LIMIT 1。
+
+    仅 mock 查询结果不能验证 ORDER BY / LIMIT。此测试只在独立内存库中
+    临时删除唯一索引以构造历史脏数据，完成后不接触任何真实数据库。
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.services.canary_manager import CanaryManager
+
+    engine = _fresh_memory_engine()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text(f"DROP INDEX {INDEX_NAME}"))
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        for version, started_at in (
+            ("v-old", now - timedelta(hours=2)),
+            ("v-new", now),
+        ):
+            await conn.execute(
+                text(
+                    "INSERT INTO canary_records "
+                    "(version, traffic_percent, status, route_prefix, started_at) "
+                    "VALUES (:version, 10, 'running', NULL, :started_at)"
+                ),
+                {"version": version, "started_at": started_at},
+            )
+
+    async with AsyncSession(engine) as session:
+        active = await CanaryManager().get_active_canary(session)
+        assert active is not None
+        assert active.version == "v-new"
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_repair_drift_is_idempotent_when_index_exists():
     """(3) 索引已存在时 --repair-drift 是空操作（不再重复建）。"""
     init_db = _load_init_db()

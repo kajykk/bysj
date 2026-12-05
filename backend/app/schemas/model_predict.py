@@ -96,6 +96,10 @@ class TextPredictResult(BaseModel):
         default=None, description="融合后的风险分 0-1（不是置信度）"
     )
     distress_score: float | None = Field(default=None, description="情绪困扰程度 0-100")
+    risk_score: float | None = Field(
+        default=None,
+        description="统一风险分 0-100（不是模型置信度）；旧结果可能缺省，落库时可回退到 distress_score",
+    )
     crisis_score: float | None = Field(default=None, description="危机表达强度 0-100")
     risk_factors: list[str] = Field(
         default_factory=list, description="检测到的风险因素"

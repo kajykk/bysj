@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -202,6 +203,40 @@ class TestReviewService:
         assert task2.risk_level == 3
         assert task2.risk_score == 75.0
         assert task2.priority == "high_risk_review"
+
+    async def test_pending_crisis_task_is_not_downgraded_by_lower_risk(
+        self, review_service
+    ):
+        """危机→疑似顺序不得抹掉 pending 任务的危机等级、原因或优先级。"""
+        crisis = await review_service.create_review_task(
+            ReviewTaskCreate(
+                user_id=1,
+                risk_level=4,
+                risk_score=95.0,
+                review_triggers=["crisis_detected"],
+                crisis_override=True,
+                priority=ReviewPriority.CRISIS_REVIEW,
+            )
+        )
+        updated = await review_service.create_review_task(
+            ReviewTaskCreate(
+                user_id=1,
+                risk_level=1,
+                risk_score=40.0,
+                review_triggers=["text_suspect_probability"],
+                priority=ReviewPriority.NORMAL_REVIEW,
+            )
+        )
+
+        assert updated.id == crisis.id
+        assert updated.risk_level == 4
+        assert updated.risk_score == 95.0
+        assert updated.crisis_override is True
+        assert updated.priority == "crisis_review"
+        assert json.loads(updated.review_triggers) == [
+            "crisis_detected",
+            "text_suspect_probability",
+        ]
 
     async def test_assign_review(self, review_service):
         """TC-REVIEW-HP-004: pending -> assign -> in_review"""

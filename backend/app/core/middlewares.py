@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import json as _json
 import logging
+import re as _re
 import time
 from collections.abc import Awaitable, Callable
+from typing import Any as _Any
 
 from fastapi import Request, Response
+from starlette.responses import StreamingResponse
 
 from app.core.config import settings
 from app.core.degradation import record_silent_degradation
@@ -177,12 +181,6 @@ async def security_headers_middleware(
 # 3. **替换后必须留痕**：logger.warning + `error_sanitized_total` 计数，
 #    便于发现"谁在绕过统一方言"。
 # 4. 响应体解析失败（非 JSON / 流式）时**原样放行**，不猜、不抛。
-
-import json as _json
-import re as _re
-from typing import Any as _Any
-
-from starlette.responses import StreamingResponse
 
 # 确定性敏感特征：命中任一即判定为"内部信息泄漏到错误响应"
 _SENSITIVE_PATTERNS: tuple[_re.Pattern[str], ...] = tuple(

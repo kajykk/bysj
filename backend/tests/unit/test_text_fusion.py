@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.model_engine.text_fusion import fuse_text_signals
+from app.core.model_engine.text_fusion import (
+    fuse_text_signals,
+    persistent_text_risk_level,
+)
 
 
 def _fuse(**overrides):
@@ -102,3 +105,47 @@ class TestTextFusion:
     def test_score_kind_is_not_confidence(self) -> None:
         result = _fuse()
         assert result["score_components"]["score_kind"] == "risk_score_not_confidence"
+
+
+class TestPersistentTextRiskLevel:
+    @pytest.mark.parametrize(
+        ("payload", "expected"),
+        [
+            (
+                {
+                    "risk_level": None,
+                    "text_decision_state": "suspect",
+                    "requires_human_review": True,
+                    "review_reasons": ["text_suspect_probability"],
+                },
+                1,
+            ),
+            (
+                {
+                    "risk_level": None,
+                    "text_decision_state": "high_risk",
+                    "requires_human_review": True,
+                    "review_reasons": ["text_high_risk_probability"],
+                },
+                3,
+            ),
+            (
+                {
+                    "risk_level": None,
+                    "text_decision_state": "normal",
+                    "third_person_matches": [{"keyword": "自杀"}],
+                    "review_reasons": [],
+                },
+                0,
+            ),
+            (
+                {"risk_level": None, "review_reasons": ["high_fused_score"]},
+                1,
+            ),
+            ({"risk_level": 2, "text_decision_state": "suspect"}, 2),
+        ],
+    )
+    def test_ungraded_response_uses_conservative_db_level(
+        self, payload, expected
+    ) -> None:
+        assert persistent_text_risk_level(payload) == expected

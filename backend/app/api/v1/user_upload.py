@@ -55,6 +55,9 @@ ALLOWED_MIME_TYPES: dict[str, set[str]] = {
 }
 
 MAX_FILE_SIZE = 20 * 1024 * 1024
+# Content-Length 还包含 multipart boundary、文件名和表单字段，不能直接与
+# 文件大小上限比较；预留给协议开销，实际文件大小仍由流式累计精确限制。
+_UPLOAD_MULTIPART_OVERHEAD = 1024 * 1024
 CHUNK_SIZE = 1024 * 1024
 
 # L-19 修复：定义允许的 category 集合，用于验证用户传入的 category 参数
@@ -208,6 +211,18 @@ async def _save_upload_stream(file: UploadFile, save_path: Path) -> tuple[int, b
     return size, head_bytes
 
 
+def _reject_oversized_upload(file: UploadFile) -> None:
+    """multipart 解析后按实际文件大小尽早拒绝超限项。
+
+    ``Content-Length`` 包含表单边界与字段，不能代替单文件大小；当前
+    Starlette 在解析完成后维护 ``UploadFile.size``。旧版本没有该属性时
+    返回 None，仍由 ``_save_upload_stream`` 的累计字节数兜底。
+    """
+    size = getattr(file, "size", None)
+    if isinstance(size, int) and not isinstance(size, bool) and size > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="文件大小超过20MB限制")
+
+
 async def _validate_and_save_upload(
     file: UploadFile,
     save_path: Path,
@@ -224,6 +239,7 @@ async def _validate_and_save_upload(
     """
     success = False
     try:
+        _reject_oversized_upload(file)
         head_content = await file.read(8192)
         await file.seek(0)
         await _validate_mime_type(head_content, category)
@@ -253,6 +269,17 @@ async def upload_file(
 ) -> dict:
     if not file.filename:
         raise HTTPException(status_code=400, detail="文件名为空")
+
+    # 在读取文件头/调用 libmagic 前拒绝明确超限请求，避免超大文件先落入
+    # MIME 服务不可用分支；chunked 请求没有可靠 Content-Length，仍由
+    # _save_upload_stream 的累计字节数强制限制。
+    content_length = request.headers.get("content-length")
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length) > MAX_FILE_SIZE + _UPLOAD_MULTIPART_OVERHEAD
+    ):
+        raise HTTPException(status_code=400, detail="文件大小超过20MB限制")
 
     # L-19 修复：验证 category 参数，避免传入未知 category 跳过扩展名检查
     category = _validate_category(category)
@@ -318,6 +345,15 @@ async def upload_batch(
 ) -> dict:
     if len(files) > 10:
         raise HTTPException(status_code=400, detail="最多同时上传10个文件")
+
+    content_length = request.headers.get("content-length")
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length)
+        > MAX_FILE_SIZE * len(files) + _UPLOAD_MULTIPART_OVERHEAD
+    ):
+        raise HTTPException(status_code=400, detail="批量上传总大小超过限制")
 
     # L-19 修复：验证 category 参数，避免传入未知 category 跳过扩展名检查
     category = _validate_category(category)

@@ -6,6 +6,7 @@ __pycache__/
 *.so
 .venv/
 .venv-ci-test*/
+.venv-eval/
 venv/
 
 # CatBoost training artifacts (auto-generated during fit)

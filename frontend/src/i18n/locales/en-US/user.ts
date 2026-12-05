@@ -32,7 +32,15 @@ alert: {
       reset: 'Reset',
       loadFailed: 'Failed to load alert settings',
       saveFailed: 'Save failed',
-      saved: 'Alert settings saved'
+      saved: 'Alert settings saved; use the effectiveness status shown here as the reference',
+      thresholdEffective: 'Threshold setting is effective and used for warning decisions',
+      thresholdNotEffective: 'Not effective · saved only; not used for warning decisions',
+      quietHoursEffective: 'Quiet hours are effective',
+      quietHoursNotEffective: 'Not effective · saved only; quiet hours do not affect delivery',
+      channelsEffective: 'Channel filtering is effective',
+      channelsNotEffective: 'Not effective · saved only; channel selection does not affect delivery',
+      statusUnknown: 'Effectiveness is subject to the server response',
+      unknownNotice: 'The server did not return complete effectiveness status. Actual behavior is determined by the server; saved values should not be assumed effective.'
     },
     binding: {
       title: 'Counselor Binding',
@@ -161,15 +169,11 @@ alert: {
     },
     crisis: {
       title: 'Crisis Resources',
-      desc: 'If you are experiencing a mental health crisis, please contact the following resources immediately.',
-      hotline: 'Psychological Support Hotline',
-      hotlineNumber: '400-161-9995',
-      hotlineDesc: 'National 24/7 free psychological crisis intervention hotline',
-      doctor: 'Emergency Contact Doctor',
-      doctorName: 'Dr. Li',
-      doctorDesc: 'Your attending physician / counselor',
-      doctorPhone: '138-0000-0000',
-      call: 'Call'
+      desc: 'If you are experiencing a mental health crisis or immediate danger, prioritize your safety and seek help through these general channels.',
+      emergencyTitle: 'Immediate danger: contact local emergency services or police',
+      emergencyNumber: '120 / 110',
+      emergencyDesc: 'In Chinese mainland, call 120 for emergency medical help or 110 for police if there is immediate danger, severe self-harm risk, or you cannot stay safe. Elsewhere, contact your local emergency or police number.',
+      supportDesc: 'You may also contact your school counseling center, trusted family or friends, or a professional mental health service. This page does not claim that this organization has configured a clinician or hotline; contact an existing counselor through established official channels.'
     }
   },
   userModelTraining: {
@@ -1112,15 +1116,10 @@ dialogTitle: 'Crisis Alert',
     detectedTitle: 'Crisis Expression Detected',
     detectedSubtitle: 'The system detected expressions in the text that may be related to self-harm or suicide. Please pay immediate attention.',
     seekHelp: 'If you are in crisis, please seek help immediately:',
-    hotlines: {
-      national24h: 'National 24-Hour Psychological Assistance Hotline',
-      national24hNumber: '400-161-9995',
-      beijingCrisis: 'Beijing Crisis Research and Intervention Center',
-      beijingCrisisNumber: '010-82951332',
-      lifeLine: 'Life Line',
-      lifeLineNumber: '400-821-1215'
-    },
-    contactNearby: 'You can also contact family, friends, teachers, or your school counseling center for help.',
+    emergencyTitle: 'Immediate danger: contact local emergency services or police',
+    emergencyNumber: '120 / 110',
+    emergencyDesc: 'In Chinese mainland, call 120 for emergency medical help or 110 for police if you are in immediate danger or cannot stay safe. Elsewhere, contact your local emergency or police number.',
+    contactNearby: 'You may also contact your school counseling center, trusted family or friends, or a professional mental health service. This notice does not claim that this organization has configured a clinician or hotline.',
     acknowledge: 'I understand, continue browsing'
   },
   riskFormatter: {

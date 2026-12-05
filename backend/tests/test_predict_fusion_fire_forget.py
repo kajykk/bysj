@@ -21,6 +21,7 @@ from app.api.v1.model_predict import (
     _create_review_task_sync,
     _log_task_exception,
     _save_assessment_sync,
+    save_assessment_result,
 )
 
 
@@ -130,6 +131,63 @@ class TestCreateReviewTaskAsync:
             assert review_data.priority == ReviewPriority.NORMAL_REVIEW
 
     @pytest.mark.asyncio
+    async def test_ungraded_text_review_uses_conservative_level(self):
+        """null 响应等级进入复核任务时使用 1 级下限，并保留具体原因。"""
+        from app.schemas.review import ReviewPriority
+
+        result = {
+            "crisis_override": False,
+            "risk_level": None,
+            "risk_score": 42.0,
+            "requires_human_review": True,
+            "review_reasons": ["text_suspect_probability"],
+        }
+        mock_review_service = MagicMock()
+        mock_review_service.create_review_task = AsyncMock(
+            return_value=MagicMock(id=11)
+        )
+
+        with patch(
+            "app.api.v1.model_predict.AsyncSessionLocal"
+        ) as mock_session_cls, patch(
+            "app.services.review_service.ReviewService",
+            return_value=mock_review_service,
+        ):
+            mock_db = AsyncMock()
+            mock_session_cls.return_value.__aenter__ = AsyncMock(return_value=mock_db)
+            mock_session_cls.return_value.__aexit__ = AsyncMock(return_value=None)
+
+            await _create_review_task(result, user_id=5)
+
+        review_data = mock_review_service.create_review_task.call_args[0][0]
+        assert review_data.risk_level == 1
+        assert review_data.risk_score == 42.0
+        assert review_data.review_triggers == ["text_suspect_probability"]
+        assert review_data.priority == ReviewPriority.NORMAL_REVIEW
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("bad_score", [float("nan"), float("inf"), float("-inf")])
+    async def test_non_finite_score_never_becomes_a_fake_review_score(
+        self, bad_score
+    ):
+        from app.core.risk_thresholds import NonFiniteRiskScoreError
+
+        result = {"risk_level": None, "risk_score": bad_score}
+        with patch(
+            "app.api.v1.model_predict.AsyncSessionLocal"
+        ) as mock_session_cls, patch(
+            "app.services.review_service.ReviewService"
+        ) as review_service_cls:
+            mock_db = AsyncMock()
+            mock_session_cls.return_value.__aenter__ = AsyncMock(return_value=mock_db)
+            mock_session_cls.return_value.__aexit__ = AsyncMock(return_value=None)
+
+            with pytest.raises(NonFiniteRiskScoreError):
+                await _create_review_task(result, user_id=5)
+
+        review_service_cls.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_missing_risk_level_defaults_to_zero(self):
         """result 中缺失 risk_level 应默认为 0."""
         from app.schemas.review import ReviewPriority
@@ -197,6 +255,41 @@ class TestCreateReviewTaskSync:
 
             # add_done_callback 应被调用至少 2 次 (discard + _log_task_exception)
             assert mock_task.add_done_callback.call_count >= 2
+
+
+class TestSaveAssessmentResult:
+    @pytest.mark.asyncio
+    async def test_text_result_without_legacy_risk_score_uses_fusion_score(self):
+        """旧文本结果只有 sentiment/distress 时不得因 risk_score=None 跳过落库。"""
+        result = {
+            "sentiment_score": 0.42,
+            "distress_score": 42.0,
+            "risk_level": None,
+            "text_decision_state": "suspect",
+            "requires_human_review": True,
+            "review_reasons": ["text_suspect_probability"],
+            "model_used": "text_model",
+        }
+        db = AsyncMock()
+
+        with patch(
+            "app.api.v1.model_predict._common.save_latest_assessment",
+            new_callable=AsyncMock,
+        ) as save_latest, patch(
+            "app.api.v1.model_predict._common.RiskService"
+        ) as risk_service_cls:
+            risk_service_cls.return_value.trigger_warning_for_risk = AsyncMock(
+                return_value=None
+            )
+            risk_service_cls.return_value.generate_intervention_for_risk = AsyncMock()
+
+            await save_assessment_result(result, 7, "text", db=db)
+
+        risk = save_latest.await_args.args[1]
+        assert risk.risk_score == 42.0
+        assert risk.text_score == 42.0
+        # 未判定且需复核不能按 0 级进入预警/干预判断；响应层 null 契约不变。
+        assert risk.risk_level == 1
 
 
 class TestSaveAssessmentSyncConsistency:

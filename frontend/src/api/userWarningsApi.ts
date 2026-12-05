@@ -4,6 +4,8 @@ import type { PageQuery } from '@/types/api'
 import type { AssessmentType } from '@/types/contracts'
 import type { DataHistoryItem, WarningItem, WarningSettingData } from './userTypes'
 
+export type { WarningEffectiveSettings, WarningSettingData } from './userTypes'
+
 /**
  * 用户预警统计（GET /user/warnings/stats，P1-15 / F-03）。
  *

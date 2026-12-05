@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from sqlalchemy import select
 
 from app.models.assessment import PhysiologicalRecord, StructuredAssessment, TextEntry
 from app.models.risk import RiskAssessment
@@ -503,7 +504,7 @@ class TestUserDataService:
 
     @pytest.mark.asyncio
     async def test_analyze_text_default_risk_level(self, db_session, seeded_user_id):
-        """TC-COV-UDS-032: 覆盖 analyze_text 无 risk_level 时调用 score_to_level。"""
+        """旧结果缺等级时持久化按 0 处理；新三态结果由专用 helper 保底。"""
         with patch("app.services.user_data_service.model_engine") as mock_engine:
             mock_engine.predict_text = AsyncMock(
                 return_value={
@@ -511,10 +512,40 @@ class TestUserDataService:
                     "sentiment_label": "neutral",
                 }
             )
-            mock_engine.score_to_level = lambda score, kind: 1
             service = UserDataService(db_session)
             result = await service.analyze_text(1, "journal", "一般心情", [], 5)
             assert "entry_id" in result
+
+    @pytest.mark.asyncio
+    async def test_analyze_text_suspect_is_persisted_without_null_to_zero(
+        self, db_session, seeded_user_id
+    ):
+        """日记副本的 null 不得变 0；原始预测结果的 null 契约保持不变。"""
+        prediction = {
+            "sentiment_score": 0.4,
+            "sentiment_label": "negative",
+            "risk_level": None,
+            "text_decision_state": "suspect",
+            "requires_human_review": True,
+            "review_reasons": ["text_suspect_probability"],
+        }
+        with patch("app.services.user_data_service.model_engine") as mock_engine:
+            mock_engine.predict_text = AsyncMock(return_value=prediction)
+            service = UserDataService(db_session)
+            entry = await service.analyze_text(1, "journal", "最近压力大", [], 5)
+
+        risk = (
+            await db_session.execute(
+                select(RiskAssessment).where(
+                    RiskAssessment.user_id == seeded_user_id,
+                    RiskAssessment.assessment_type == "text",
+                    RiskAssessment.is_latest.is_(True),
+                )
+            )
+        ).scalar_one()
+        assert entry["entry_id"] > 0
+        assert risk.risk_level == 1
+        assert prediction["risk_level"] is None
 
     @pytest.mark.asyncio
     async def test_get_history_text_with_date_filter(self, db_session, seeded_user_id):

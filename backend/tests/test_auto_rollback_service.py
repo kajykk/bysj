@@ -732,6 +732,9 @@ class TestCheckAllCanaries:
             status=CanaryStatus.RUNNING,
             auto_rollback_thresholds=_default_thresholds(),
             started_at=_naive_utcnow(),
+            # 与 healthy 的全局 RUNNING 处于不同 route_prefix 作用域；
+            # 本用例验证批量检查，不构造违反唯一索引的重复全局 RUNNING。
+            route_prefix="/api/v1/unhealthy",
         )
         db_session.add(unhealthy)
 

@@ -493,10 +493,25 @@ class TestT5ThresholdSsot:
 
     def test_text_decision_path_consumes_settings_not_literal(self):
         """生产文本路径必须从 settings 读阈值，不得内联字面量（AST 钉引用）."""
-        predict_py = BACKEND_ROOT / "app" / "core" / "model_engine" / "predict.py"
-        tree = ast.parse(predict_py.read_text(encoding="utf-8"))
-        hits = 0
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and node.attr == "text_bilingual_decision_threshold":
-                hits += 1
-        assert hits >= 1, "predict.py 应至少一次经 settings.text_bilingual_decision_threshold 读阈值"
+        source = BACKEND_ROOT / "app" / "core" / "model_engine" / "predict_text.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        target_fn = next(
+            (
+                node for node in ast.walk(tree)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and node.name == "_apply_text_decision_state"
+            ),
+            None,
+        )
+        assert target_fn is not None, "阈值消费函数 _apply_text_decision_state 不存在"
+        hits = [
+            node for node in ast.walk(target_fn)
+            if isinstance(node, ast.Attribute)
+            and node.attr == "text_bilingual_decision_threshold"
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "settings"
+        ]
+        assert hits, (
+            "predict_text.py::_apply_text_decision_state 必须经 "
+            "settings.text_bilingual_decision_threshold 读阈值"
+        )

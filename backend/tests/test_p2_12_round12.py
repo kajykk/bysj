@@ -651,7 +651,9 @@ class TestAuditDetailJsonDownstream:
         # OperationLog 字样故被扫描器计入。读数为 3：try 内 loads / isinstance
         # 回退 / except 回退各一处。
         "tasks/anomaly_detection.py": 3,
-        "tasks/scheduler.py": 2,                 # parse（user_file_upload 的 url）
+        # W2-1c 按任务域拆分：两处 OperationLog.detail 读取随上传引用保护
+        # 从 tasks/scheduler.py 移至 scheduler_cleanup.py，数量与解析兜底不变。
+        "tasks/scheduler_cleanup.py": 2,         # parse（user_file_upload 的 url）
     }
 
     PARSE_READERS = (
@@ -661,7 +663,7 @@ class TestAuditDetailJsonDownstream:
         "services/mttr_service.py",
         "services/observability/aggregate.py",
         "tasks/alerts.py",
-        "tasks/scheduler.py",
+        "tasks/scheduler_cleanup.py",
     )
 
     def test_record_audit_detail_is_never_a_string(self):

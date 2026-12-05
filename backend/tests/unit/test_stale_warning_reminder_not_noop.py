@@ -23,6 +23,7 @@ import pytest
 from app.models.admin import OperationLog
 from app.models.risk import WarningNotification
 from app.tasks import scheduler as scheduler_module
+from app.tasks import scheduler_warning
 
 
 @pytest.fixture
@@ -36,7 +37,8 @@ def stale_env(monkeypatch, db_session):
         async def __aexit__(self, *exc):
             return False
 
-    monkeypatch.setattr(scheduler_module, "AsyncSessionLocal", lambda: _CM())
+    # W2-1c 拆分：impl 已迁至 scheduler_warning，patch 必须打到 impl 所在域模块的绑定
+    monkeypatch.setattr(scheduler_warning, "AsyncSessionLocal", lambda: _CM())
 
 
 async def _make_stale_warning(db_session, user_id: int, counselor_id: int | None = 2) -> int:

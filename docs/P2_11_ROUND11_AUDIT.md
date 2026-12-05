@@ -1972,3 +1972,33 @@ other_raise=382
 ServiceError 不变。**逐文件归因未逐条核对**，本节只如实登记本次复算值，
 不追认「哪次提交加了哪条 raise」。历史各快照（含 §五 的 248/334/0 与
 前几轮附录）按既有惯例保持不动，不回改。
+
+## 附：W2-1c 模块拆分后的 #34 计数同步（2026-12-05）
+
+使用 `TestP234RaiseClassificationSynced._classify()` 的同一 AST 口径
+（遍历 `backend/app/**/*.py` 的 `ast.Raise` + `ast.Call`、按构造名分三桶）
+现场复算工作树，当前值为：
+
+```text
+HTTPException=222
+ServiceError=39
+other_raise=382
+```
+
+相对上一份快照（220 / 39 / 382），仅 HTTPException +2，其余不变。
+本次只登记真实复算结果；未逐条归因这 +2 处增量，也不推断其来自哪次提交。
+既有 220/39/382 及更早历史快照继续保留，不回改。README 的静默降级
+348 / W111 / X119 是另一套 except 候选分类口径，与本节 raise 分类互不替代。
+
+### 追加：实际上传大小守卫后的计数（2026-12-05）
+
+单文件/批量上传增加 `UploadFile.size` 超限拒绝后，以同一方法复算：
+
+```text
+HTTPException=223
+ServiceError=39
+other_raise=382
+```
+
+本次增量来自 `_reject_oversized_upload` 中新增的 1 个 HTTPException；
+其余两桶不变。222/39/382 作为同日较早快照保留，不覆盖历史。

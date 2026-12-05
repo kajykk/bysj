@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.degradation import record_silent_degradation
 from app.core.model_engine import model_engine
+from app.core.model_engine.text_fusion import persistent_text_risk_level
 from app.core.risk_thresholds import MODALITY_RISK_THRESHOLDS
 from app.models.assessment import (
     DataDraft,
@@ -286,11 +287,8 @@ class UserDataService:
         risk_result = {
             **result,
             "risk_score": risk_score,
-            "risk_level": (
-                result.get("risk_level")
-                if result.get("risk_level") is not None
-                else model_engine.score_to_level(risk_score, "text")
-            ),
+            # 仅覆盖“传给持久化的副本”，原始 result/API 响应的 null 不变。
+            "risk_level": persistent_text_risk_level(result),
         }
         # M18 修复：内联 save_assessment_result 逻辑，避免 services 层反向依赖 API 层
         # M19 修复：将 commit 移到 save_assessment_result 之后，确保文本记录和风险评估在同一事务内提交

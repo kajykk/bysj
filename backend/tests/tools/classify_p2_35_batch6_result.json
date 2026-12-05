@@ -1,15 +1,15 @@
 {
   "counts": {
-    "X": 116,
-    "W": 109,
+    "X": 119,
+    "W": 111,
     "G": 8,
     "S": 34,
-    "D": 22,
+    "D": 23,
     "V": 2,
     "C": 7,
     "K": 11,
     "H": 6,
-    "M": 6,
+    "M": 7,
     "R": 3,
     "F": 2,
     "P": 15
@@ -17,7 +17,7 @@
   "rows": [
     {
       "file": "app/api/v1/admin.py",
-      "line": 619,
+      "line": 700,
       "func": "_stream_csv",
       "handled": [
         "Exception"
@@ -71,7 +71,7 @@
     },
     {
       "file": "app/api/v1/alerts/__init__.py",
-      "line": 349,
+      "line": 352,
       "func": "list_alert_history",
       "handled": [
         "Exception"
@@ -143,7 +143,7 @@
     },
     {
       "file": "app/api/v1/metrics_helpers.py",
-      "line": 231,
+      "line": 230,
       "func": "collect_ml_quality_metrics",
       "handled": [
         "Exception"
@@ -170,7 +170,7 @@
     },
     {
       "file": "app/api/v1/metrics_helpers.py",
-      "line": 116,
+      "line": 115,
       "func": "_load_json",
       "handled": [
         "OSError",
@@ -180,7 +180,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 201,
+      "line": 193,
       "func": "_save_assessment_sync",
       "handled": [
         "Exception"
@@ -189,7 +189,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 153,
+      "line": 145,
       "func": "_do_save",
       "handled": [
         "Exception"
@@ -198,7 +198,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 278,
+      "line": 270,
       "func": "_generate_structured_factors",
       "handled": [
         "TypeError",
@@ -208,7 +208,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 334,
+      "line": 326,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -218,7 +218,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 350,
+      "line": 342,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -228,7 +228,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 366,
+      "line": 358,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -238,7 +238,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 382,
+      "line": 374,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -320,7 +320,7 @@
     },
     {
       "file": "app/api/v1/silences.py",
-      "line": 415,
+      "line": 416,
       "func": "update_silence",
       "handled": [
         "Exception"
@@ -329,7 +329,7 @@
     },
     {
       "file": "app/api/v1/silences.py",
-      "line": 492,
+      "line": 493,
       "func": "enable_silence",
       "handled": [
         "Exception"
@@ -338,7 +338,7 @@
     },
     {
       "file": "app/api/v1/silences.py",
-      "line": 383,
+      "line": 384,
       "func": "update_silence",
       "handled": [
         "Exception"
@@ -347,7 +347,7 @@
     },
     {
       "file": "app/api/v1/silences.py",
-      "line": 550,
+      "line": 551,
       "func": "delete_silence",
       "handled": [
         "Exception"
@@ -369,16 +369,6 @@
       "func": "create_silence",
       "handled": [
         "Exception"
-      ],
-      "bucket": "W"
-    },
-    {
-      "file": "app/api/v1/user_upload.py",
-      "line": 162,
-      "func": "_validate_mime_type",
-      "handled": [
-        "MagicException",
-        "OSError"
       ],
       "bucket": "W"
     },
@@ -556,7 +546,7 @@
     },
     {
       "file": "app/core/config.py",
-      "line": 361,
+      "line": 408,
       "func": "apply_env_defaults",
       "handled": [
         "OSError"
@@ -565,7 +555,7 @@
     },
     {
       "file": "app/core/config.py",
-      "line": 374,
+      "line": 421,
       "func": "apply_env_defaults",
       "handled": [
         "OSError"
@@ -583,7 +573,7 @@
     },
     {
       "file": "app/core/deps.py",
-      "line": 204,
+      "line": 201,
       "func": "_role_for_request",
       "handled": [
         "Exception"
@@ -592,8 +582,8 @@
     },
     {
       "file": "app/core/event_bus.py",
-      "line": 116,
-      "func": "publish",
+      "line": 124,
+      "func": "publish_sync",
       "handled": [
         "QueueFull"
       ],
@@ -601,7 +591,7 @@
     },
     {
       "file": "app/core/event_bus.py",
-      "line": 141,
+      "line": 149,
       "func": "stop",
       "handled": [
         "CancelledError"
@@ -610,7 +600,7 @@
     },
     {
       "file": "app/core/event_bus.py",
-      "line": 174,
+      "line": 182,
       "func": "_consume_loop",
       "handled": [
         "Exception"
@@ -619,7 +609,7 @@
     },
     {
       "file": "app/core/event_bus.py",
-      "line": 164,
+      "line": 172,
       "func": "_consume_loop",
       "handled": [
         "Exception"
@@ -799,7 +789,7 @@
     },
     {
       "file": "app/core/middlewares.py",
-      "line": 281,
+      "line": 279,
       "func": "error_sanitizer_middleware",
       "handled": [
         "Exception"
@@ -808,7 +798,7 @@
     },
     {
       "file": "app/core/middlewares.py",
-      "line": 115,
+      "line": 119,
       "func": "metrics_middleware",
       "handled": [
         "Exception"
@@ -854,7 +844,7 @@
     },
     {
       "file": "app/core/model_engine/fallback.py",
-      "line": 297,
+      "line": 300,
       "func": "_physiological_heuristic_fallback",
       "handled": [
         "Exception"
@@ -863,7 +853,7 @@
     },
     {
       "file": "app/core/model_engine/inference.py",
-      "line": 348,
+      "line": 350,
       "func": "_publish_to_prometheus",
       "handled": [
         "Exception"
@@ -872,7 +862,7 @@
     },
     {
       "file": "app/core/model_engine/inference.py",
-      "line": 323,
+      "line": 325,
       "func": "_persist_loop",
       "handled": [
         "CancelledError"
@@ -881,7 +871,7 @@
     },
     {
       "file": "app/core/model_engine/inference.py",
-      "line": 326,
+      "line": 328,
       "func": "_persist_loop",
       "handled": [
         "Exception"
@@ -890,12 +880,22 @@
     },
     {
       "file": "app/core/model_engine/inference.py",
-      "line": 362,
+      "line": 364,
       "func": "stop_persist",
       "handled": [
         "CancelledError"
       ],
       "bucket": "K"
+    },
+    {
+      "file": "app/core/model_engine/inference.py",
+      "line": 529,
+      "func": "_build_structured_input",
+      "handled": [
+        "TypeError",
+        "ValueError"
+      ],
+      "bucket": "D"
     },
     {
       "file": "app/core/model_engine/loading.py",
@@ -928,7 +928,7 @@
     },
     {
       "file": "app/core/model_engine/loading.py",
-      "line": 429,
+      "line": 434,
       "func": "_load_adapter",
       "handled": [
         "Exception"
@@ -973,7 +973,7 @@
     },
     {
       "file": "app/core/model_engine/loading.py",
-      "line": 400,
+      "line": 396,
       "func": "_load_adapter",
       "handled": [
         "Exception"
@@ -982,7 +982,7 @@
     },
     {
       "file": "app/core/model_engine/loading.py",
-      "line": 560,
+      "line": 565,
       "func": "_load_model",
       "handled": [
         "Exception"
@@ -991,7 +991,7 @@
     },
     {
       "file": "app/core/model_engine/loading.py",
-      "line": 596,
+      "line": 601,
       "func": "_load_model",
       "handled": [
         "OSError"
@@ -1000,7 +1000,7 @@
     },
     {
       "file": "app/core/model_engine/loading.py",
-      "line": 712,
+      "line": 717,
       "func": "_patch_simple_imputer",
       "handled": [
         "Exception"
@@ -1008,44 +1008,26 @@
       "bucket": "X"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 494,
-      "func": "_run_experimental_v123",
+      "file": "app/core/model_engine/predict_explain.py",
+      "line": 36,
+      "func": "explain_prediction",
       "handled": [
         "Exception"
       ],
       "bucket": "W"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 543,
-      "func": "_run_adapter",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "X"
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 640,
-      "func": "_maybe_fire_shadow_predict",
+      "file": "app/core/model_engine/predict_explain.py",
+      "line": 69,
+      "func": "explain_prediction",
       "handled": [
         "Exception"
       ],
       "bucket": "W"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 668,
-      "func": "_predict_text_ml",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "W"
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 756,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 178,
       "func": "_apply_lite_calibration",
       "handled": [
         "Exception"
@@ -1053,8 +1035,8 @@
       "bucket": "W"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 777,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 199,
       "func": "_apply_lite_calibration",
       "handled": [
         "Exception"
@@ -1062,35 +1044,8 @@
       "bucket": "W"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 983,
-      "func": "_predict_physiological",
-      "handled": [
-        "FileNotFoundError"
-      ],
-      "bucket": "W"
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 995,
-      "func": "_predict_physiological",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "W"
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 426,
-      "func": "_run_experimental_v121",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "X"
-    },
-    {
-      "file": "app/core/model_engine/predict.py",
-      "line": 892,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 143,
       "func": "predict_lite",
       "handled": [
         "NonFiniteLiteProbabilityError"
@@ -1098,8 +1053,8 @@
       "bucket": "M"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 902,
+      "file": "app/core/model_engine/predict_lite.py",
+      "line": 153,
       "func": "predict_lite",
       "handled": [
         "Exception"
@@ -1107,8 +1062,26 @@
       "bucket": "M"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1038,
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 106,
+      "func": "_predict_physiological",
+      "handled": [
+        "FileNotFoundError"
+      ],
+      "bucket": "W"
+    },
+    {
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 117,
+      "func": "_predict_physiological",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "W"
+    },
+    {
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 161,
       "func": "_predict_physiological_sync",
       "handled": [
         "Exception"
@@ -1116,26 +1089,35 @@
       "bucket": "W"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1144,
-      "func": "explain_prediction",
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 469,
+      "func": "_run_experimental_v123",
       "handled": [
         "Exception"
       ],
       "bucket": "W"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 1177,
-      "func": "explain_prediction",
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 519,
+      "func": "_run_adapter",
       "handled": [
         "Exception"
       ],
-      "bucket": "W"
+      "bucket": "X"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 172,
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 400,
+      "func": "_run_experimental_v121",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "X"
+    },
+    {
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 126,
       "func": "predict_structured",
       "handled": [
         "FileNotFoundError",
@@ -1144,8 +1126,8 @@
       "bucket": "M"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 183,
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 137,
       "func": "predict_structured",
       "handled": [
         "FileNotFoundError",
@@ -1154,8 +1136,8 @@
       "bucket": "M"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 390,
+      "file": "app/core/model_engine/predict_structured.py",
+      "line": 364,
       "func": "_run_experimental_v121",
       "handled": [
         "Exception"
@@ -1163,8 +1145,26 @@
       "bucket": "W"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 675,
+      "file": "app/core/model_engine/predict_text.py",
+      "line": 158,
+      "func": "_maybe_fire_shadow_predict",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "W"
+    },
+    {
+      "file": "app/core/model_engine/predict_text.py",
+      "line": 187,
+      "func": "_predict_text_ml",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "W"
+    },
+    {
+      "file": "app/core/model_engine/predict_text.py",
+      "line": 194,
       "func": "_predict_text_ml",
       "handled": [
         "Exception"
@@ -1173,7 +1173,7 @@
     },
     {
       "file": "app/core/model_registry.py",
-      "line": 351,
+      "line": 562,
       "func": "resolve_model_path",
       "handled": [
         "Exception"
@@ -1223,7 +1223,7 @@
     },
     {
       "file": "app/core/otel.py",
-      "line": 133,
+      "line": 193,
       "func": "init_otel",
       "handled": [
         "Exception"
@@ -1232,7 +1232,7 @@
     },
     {
       "file": "app/core/otel.py",
-      "line": 205,
+      "line": 265,
       "func": "instrument_app",
       "handled": [
         "Exception"
@@ -1241,12 +1241,21 @@
     },
     {
       "file": "app/core/otel.py",
-      "line": 228,
+      "line": 288,
       "func": "shutdown_otel",
       "handled": [
         "Exception"
       ],
       "bucket": "S"
+    },
+    {
+      "file": "app/core/pending_events.py",
+      "line": 69,
+      "func": "_publish_after_commit",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "X"
     },
     {
       "file": "app/core/pii_crypto.py",
@@ -1313,7 +1322,7 @@
     },
     {
       "file": "app/core/rate_limit.py",
-      "line": 142,
+      "line": 166,
       "func": "decorator",
       "handled": [
         "Exception"
@@ -1322,7 +1331,7 @@
     },
     {
       "file": "app/core/rate_limit.py",
-      "line": 198,
+      "line": 222,
       "func": "__call__",
       "handled": [
         "RateLimitExceeded"
@@ -1358,7 +1367,7 @@
     },
     {
       "file": "app/core/sentry.py",
-      "line": 103,
+      "line": 107,
       "func": "init_sentry",
       "handled": [
         "Exception"
@@ -1367,7 +1376,7 @@
     },
     {
       "file": "app/core/sentry.py",
-      "line": 148,
+      "line": 153,
       "func": "capture_exception",
       "handled": [
         "Exception"
@@ -1376,7 +1385,7 @@
     },
     {
       "file": "app/core/sentry.py",
-      "line": 163,
+      "line": 168,
       "func": "capture_message",
       "handled": [
         "Exception"
@@ -1415,7 +1424,7 @@
     },
     {
       "file": "app/core/startup_status.py",
-      "line": 100,
+      "line": 118,
       "func": "record",
       "handled": [
         "Exception"
@@ -1624,7 +1633,7 @@
     },
     {
       "file": "app/main.py",
-      "line": 371,
+      "line": 448,
       "func": "",
       "handled": [
         "OSError"
@@ -1633,7 +1642,7 @@
     },
     {
       "file": "app/main.py",
-      "line": 190,
+      "line": 246,
       "func": "lifespan",
       "handled": [
         "Exception"
@@ -1642,7 +1651,7 @@
     },
     {
       "file": "app/main.py",
-      "line": 222,
+      "line": 314,
       "func": "_preload_models_background",
       "handled": [
         "Exception"
@@ -1651,7 +1660,7 @@
     },
     {
       "file": "app/main.py",
-      "line": 326,
+      "line": 403,
       "func": "lifespan",
       "handled": [
         "Exception"
@@ -1660,7 +1669,7 @@
     },
     {
       "file": "app/main.py",
-      "line": 304,
+      "line": 381,
       "func": "lifespan",
       "handled": [
         "CancelledError"
@@ -1788,7 +1797,7 @@
     },
     {
       "file": "app/monitoring/dedup.py",
-      "line": 95,
+      "line": 97,
       "func": "should_send",
       "handled": [
         "Exception"
@@ -1797,7 +1806,7 @@
     },
     {
       "file": "app/monitoring/dedup.py",
-      "line": 103,
+      "line": 105,
       "func": "should_send",
       "handled": [
         "Exception"
@@ -1860,7 +1869,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 59,
+      "line": 63,
       "func": "_observe_escalation_latency",
       "handled": [
         "Exception"
@@ -1869,7 +1878,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 102,
+      "line": 106,
       "func": "compute_escalation",
       "handled": [
         "Exception"
@@ -1878,7 +1887,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 111,
+      "line": 115,
       "func": "compute_escalation",
       "handled": [
         "Exception"
@@ -1887,7 +1896,7 @@
     },
     {
       "file": "app/monitoring/escalation.py",
-      "line": 273,
+      "line": 315,
       "func": "apply_escalation",
       "handled": [
         "Exception"
@@ -1977,7 +1986,7 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 307,
+      "line": 358,
       "func": "change_password",
       "handled": [
         "Exception"
@@ -1986,7 +1995,16 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 497,
+      "line": 642,
+      "func": "_record_reset_code_failure",
+      "handled": [
+        "CacheUnavailableError"
+      ],
+      "bucket": "X"
+    },
+    {
+      "file": "app/services/auth_service.py",
+      "line": 697,
       "func": "logout",
       "handled": [
         "PyJWTError",
@@ -1997,7 +2015,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 58,
+      "line": 59,
       "func": "_redis_client_or_none",
       "handled": [
         "Exception"
@@ -2006,7 +2024,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 77,
+      "line": 78,
       "func": "_bump_lock_counter",
       "handled": [
         "Exception"
@@ -2015,7 +2033,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 99,
+      "line": 107,
       "func": "try_acquire_check_lock",
       "handled": [
         "Exception"
@@ -2024,7 +2042,16 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 132,
+      "line": 143,
+      "func": "release_check_lock",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "X"
+    },
+    {
+      "file": "app/services/auto_rollback_service.py",
+      "line": 167,
       "func": "publish_check_heartbeat",
       "handled": [
         "Exception"
@@ -2033,7 +2060,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 161,
+      "line": 196,
       "func": "get_check_heartbeat_age",
       "handled": [
         "Exception"
@@ -2042,7 +2069,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 170,
+      "line": 205,
       "func": "get_check_heartbeat_age",
       "handled": [
         "TypeError",
@@ -2053,7 +2080,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 182,
+      "line": 217,
       "func": "get_check_heartbeat_age",
       "handled": [
         "Exception"
@@ -2062,7 +2089,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 450,
+      "line": 487,
       "func": "check_all_canaries",
       "handled": [
         "Exception"
@@ -2071,7 +2098,7 @@
     },
     {
       "file": "app/services/auto_rollback_service.py",
-      "line": 439,
+      "line": 476,
       "func": "check_all_canaries",
       "handled": [
         "Exception"
@@ -2161,7 +2188,7 @@
     },
     {
       "file": "app/services/email_service.py",
-      "line": 39,
+      "line": 41,
       "func": "_close_thread_smtp",
       "handled": [
         "Exception"
@@ -2170,7 +2197,7 @@
     },
     {
       "file": "app/services/email_service.py",
-      "line": 164,
+      "line": 241,
       "func": "_send_smtp",
       "handled": [
         "SMTPException",
@@ -2236,7 +2263,7 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 119,
+      "line": 124,
       "func": "strip_image_exif",
       "handled": [
         "Exception"
@@ -2245,7 +2272,7 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 203,
+      "line": 213,
       "func": "scan_with_clamav",
       "handled": [
         "ConnectionError"
@@ -2254,7 +2281,7 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 222,
+      "line": 232,
       "func": "scan_with_clamav",
       "handled": [
         "Exception"
@@ -2262,8 +2289,17 @@
       "bucket": "W"
     },
     {
+      "file": "app/services/file_security_service.py",
+      "line": 128,
+      "func": "strip_image_exif",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "X"
+    },
+    {
       "file": "app/services/model_predict/fusion.py",
-      "line": 229,
+      "line": 232,
       "func": "_log_canary_event",
       "handled": [
         "Exception"
@@ -2272,7 +2308,7 @@
     },
     {
       "file": "app/services/model_predict/fusion.py",
-      "line": 82,
+      "line": 83,
       "func": "predict_fusion",
       "handled": [
         "Exception"
@@ -2281,7 +2317,7 @@
     },
     {
       "file": "app/services/model_predict/fusion.py",
-      "line": 164,
+      "line": 165,
       "func": "predict_fusion",
       "handled": [
         "Exception"
@@ -2290,7 +2326,7 @@
     },
     {
       "file": "app/services/model_predict/inference.py",
-      "line": 116,
+      "line": 120,
       "func": "_model_fingerprint",
       "handled": [
         "Exception"
@@ -2299,7 +2335,7 @@
     },
     {
       "file": "app/services/model_predict/inference.py",
-      "line": 150,
+      "line": 154,
       "func": "_fire_shadow_check",
       "handled": [
         "Exception"
@@ -2435,7 +2471,7 @@
     },
     {
       "file": "app/services/pdf_report_service.py",
-      "line": 69,
+      "line": 45,
       "func": "_ensure_cjk_font",
       "handled": [
         "Exception"
@@ -2444,7 +2480,7 @@
     },
     {
       "file": "app/services/pdf_report_service.py",
-      "line": 362,
+      "line": 338,
       "func": "generate_pdf",
       "handled": [
         "Exception"
@@ -2453,7 +2489,7 @@
     },
     {
       "file": "app/services/pdf_report_service.py",
-      "line": 521,
+      "line": 497,
       "func": "generate_pdf_stream",
       "handled": [
         "Exception"
@@ -2535,7 +2571,7 @@
     },
     {
       "file": "app/services/risk_service_assessment.py",
-      "line": 180,
+      "line": 179,
       "func": "assess_structured",
       "handled": [
         "Exception"
@@ -2543,17 +2579,8 @@
       "bucket": "W"
     },
     {
-      "file": "app/services/risk_service_warning.py",
-      "line": 136,
-      "func": "_check_warning_trigger",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "X"
-    },
-    {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 75,
+      "line": 82,
       "func": "fire_shadow_check",
       "handled": [
         "RuntimeError"
@@ -2562,7 +2589,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 122,
+      "line": 130,
       "func": "commit_shadow_stats",
       "handled": [
         "Exception"
@@ -2571,7 +2598,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 230,
+      "line": 256,
       "func": "_shadow_check",
       "handled": [
         "Exception"
@@ -2580,7 +2607,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 262,
+      "line": 288,
       "func": "_load_candidate",
       "handled": [
         "Exception"
@@ -2589,7 +2616,7 @@
     },
     {
       "file": "app/services/shadow_comparison_service.py",
-      "line": 296,
+      "line": 322,
       "func": "_candidate_predict",
       "handled": [
         "Exception"
@@ -2598,7 +2625,7 @@
     },
     {
       "file": "app/services/shadow_mode_service.py",
-      "line": 60,
+      "line": 64,
       "func": "_ensure_predictor",
       "handled": [
         "Exception"
@@ -2607,7 +2634,7 @@
     },
     {
       "file": "app/services/shadow_mode_service.py",
-      "line": 132,
+      "line": 150,
       "func": "_shadow_predict",
       "handled": [
         "Exception"
@@ -2616,7 +2643,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 139,
+      "line": 131,
       "func": "_save_assessment_result",
       "handled": [
         "Exception"
@@ -2625,7 +2652,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 182,
+      "line": 174,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -2635,7 +2662,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 197,
+      "line": 189,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -2645,7 +2672,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 214,
+      "line": 206,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -2655,7 +2682,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 229,
+      "line": 221,
       "func": "_generate_physio_factors",
       "handled": [
         "TypeError",
@@ -2718,6 +2745,33 @@
         "ValueError"
       ],
       "bucket": "D"
+    },
+    {
+      "file": "app/services/warning_email.py",
+      "line": 156,
+      "func": "_deliver",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "W"
+    },
+    {
+      "file": "app/services/warning_email.py",
+      "line": 201,
+      "func": "send_warning_email",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "W"
+    },
+    {
+      "file": "app/services/warning_email.py",
+      "line": 247,
+      "func": "_on_warning_created",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "W"
     },
     {
       "file": "app/tasks/anomaly_detection.py",
@@ -2846,26 +2900,8 @@
       "bucket": "X"
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 108,
-      "func": "_notify_warning",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "S"
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 129,
-      "func": "_notify_warning",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "M"
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 902,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 74,
       "func": "_load_referenced_upload_paths",
       "handled": [
         "Exception"
@@ -2873,26 +2909,8 @@
       "bucket": "W"
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 81,
-      "func": "_notify_warning",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "M"
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 510,
-      "func": "_stale_warning_reminder_impl",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "X"
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 1001,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 144,
       "func": "_cleanup_uploads_dir_impl",
       "handled": [
         "OSError"
@@ -2900,8 +2918,8 @@
       "bucket": "X"
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 1054,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 175,
       "func": "_cleanup_experiment_artifacts_impl",
       "handled": [
         "OSError"
@@ -2909,8 +2927,8 @@
       "bucket": "X"
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 1170,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 291,
       "func": "_cleanup_experiment_artifacts_impl",
       "handled": [
         "OSError"
@@ -2918,8 +2936,44 @@
       "bucket": "X"
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 401,
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 137,
+      "func": "_cleanup_uploads_dir_impl",
+      "handled": [
+        "OSError"
+      ],
+      "bucket": "X"
+    },
+    {
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 255,
+      "func": "_cleanup_experiment_artifacts_impl",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "F"
+    },
+    {
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 223,
+      "func": "_cleanup_experiment_artifacts_impl",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "X"
+    },
+    {
+      "file": "app/tasks/scheduler_cleanup.py",
+      "line": 271,
+      "func": "_cleanup_experiment_artifacts_impl",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "F"
+    },
+    {
+      "file": "app/tasks/scheduler_risk.py",
+      "line": 274,
       "func": "_daily_risk_scan_impl",
       "handled": [
         "Exception"
@@ -2927,40 +2981,49 @@
       "bucket": "X"
     },
     {
-      "file": "app/tasks/scheduler.py",
-      "line": 994,
-      "func": "_cleanup_uploads_dir_impl",
+      "file": "app/tasks/scheduler_support.py",
+      "line": 123,
+      "func": "_notify_warning",
       "handled": [
-        "OSError"
+        "Exception"
+      ],
+      "bucket": "S"
+    },
+    {
+      "file": "app/tasks/scheduler_support.py",
+      "line": 144,
+      "func": "_notify_warning",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "M"
+    },
+    {
+      "file": "app/tasks/scheduler_support.py",
+      "line": 71,
+      "func": "_notify_warning",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "M"
+    },
+    {
+      "file": "app/tasks/scheduler_support.py",
+      "line": 95,
+      "func": "_notify_warning",
+      "handled": [
+        "Exception"
+      ],
+      "bucket": "M"
+    },
+    {
+      "file": "app/tasks/scheduler_warning.py",
+      "line": 109,
+      "func": "_stale_warning_reminder_impl",
+      "handled": [
+        "Exception"
       ],
       "bucket": "X"
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 1134,
-      "func": "_cleanup_experiment_artifacts_impl",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "F"
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 1102,
-      "func": "_cleanup_experiment_artifacts_impl",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "X"
-    },
-    {
-      "file": "app/tasks/scheduler.py",
-      "line": 1150,
-      "func": "_cleanup_experiment_artifacts_impl",
-      "handled": [
-        "Exception"
-      ],
-      "bucket": "F"
     },
     {
       "file": "app/utils/checksum.py",
@@ -2975,7 +3038,7 @@
     },
     {
       "file": "app/utils/checksum.py",
-      "line": 155,
+      "line": 157,
       "func": "cleanup_stale_sidecars",
       "handled": [
         "OSError"
@@ -3055,8 +3118,8 @@
       "bucket": "P"
     },
     {
-      "file": "app/core/model_engine/predict.py",
-      "line": 991,
+      "file": "app/core/model_engine/predict_physiological.py",
+      "line": 113,
       "func": "_predict_physiological",
       "handled": [
         "ImportError"
@@ -3065,7 +3128,7 @@
     },
     {
       "file": "app/core/otel.py",
-      "line": 151,
+      "line": 211,
       "func": "_instrument_fastapi",
       "handled": [
         "ImportError"
@@ -3074,7 +3137,7 @@
     },
     {
       "file": "app/core/otel.py",
-      "line": 166,
+      "line": 226,
       "func": "_instrument_sqlalchemy",
       "handled": [
         "ImportError"
@@ -3083,7 +3146,7 @@
     },
     {
       "file": "app/core/otel.py",
-      "line": 180,
+      "line": 240,
       "func": "_instrument_redis",
       "handled": [
         "ImportError"
@@ -3092,7 +3155,7 @@
     },
     {
       "file": "app/core/otel.py",
-      "line": 203,
+      "line": 263,
       "func": "instrument_app",
       "handled": [
         "ImportError"
@@ -3119,7 +3182,7 @@
     },
     {
       "file": "app/services/file_security_service.py",
-      "line": 156,
+      "line": 166,
       "func": "scan_with_clamav",
       "handled": [
         "ImportError"

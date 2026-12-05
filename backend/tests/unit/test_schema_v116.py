@@ -16,6 +16,7 @@ class TestTextPredictResult:
         result = TextPredictResult(prediction=0, probability=0.5, model_used="test")
         # P0 修复：未判定必须显式为 None，不能默认 0 伪装成「无风险」。
         assert result.risk_level is None
+        assert result.risk_score is None
         assert result.crisis_override is False
         assert result.crisis_detected is False
         assert result.score_components is None
@@ -35,6 +36,7 @@ class TestTextPredictResult:
             sentiment_label="negative",
             sentiment_score=0.85,
             distress_score=85.0,
+            risk_score=85.0,
             crisis_score=90.0,
             risk_factors=["失眠", "焦虑"],
             protective_factors=["社交支持"],

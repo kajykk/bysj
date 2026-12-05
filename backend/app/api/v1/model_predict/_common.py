@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
 from app.core.degradation import record_silent_degradation
+from app.core.model_engine.text_fusion import persistent_text_risk_level
 from app.models.risk import RiskAssessment
 from app.services.risk_assessment_latest import save_latest_assessment
 from app.services.risk_service import RiskService
@@ -100,6 +101,13 @@ async def save_assessment_result(
         # 然后 `if risk_score_value <= 0: return` 会跳过保存合法的 0 分评估。
         # 改为显式 None 检查：仅当 risk_score 为 None（模型未返回）时跳过。
         raw_risk_score = result.get("risk_score")
+        if raw_risk_score is None and assessment_type == "text":
+            # 文本融合结果此前只下发 0–1 sentiment_score 与 0–100
+            # distress_score，没有统一的 risk_score；不能因此跳过整条评估。
+            # 仅在有明确分数时回退，两者都缺失仍按“未判定/空输入”跳过。
+            raw_risk_score = (
+                text_score if text_score is not None else result.get("distress_score")
+            )
         if raw_risk_score is None:
             logger.info(
                 "Skipped saving %s assessment for user %s (risk_score=None, empty input likely)",
@@ -119,7 +127,11 @@ async def save_assessment_result(
         risk = RiskAssessment(
             user_id=user_id,
             risk_score=risk_score_value,
-            risk_level=result.get("risk_level") or 0,
+            risk_level=(
+                persistent_text_risk_level(result)
+                if assessment_type == "text"
+                else result.get("risk_level") or 0
+            ),
             structured_score=structured_score,
             text_score=text_score,
             physiological_score=physio_score,

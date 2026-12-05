@@ -13,9 +13,9 @@ from app.core.contracts import (
     ACTION_TYPE_WARNING_READ_ALL,
     NOTIFY_CHANNELS,
     RISK_LEVEL_DISPLAY_ZH,
+    USER_ROLE_USER,
     normalize_risk_level,
     resolve_warning_status,
-    USER_ROLE_USER,
 )
 from app.models.risk import WarningNotification, WarningSetting
 

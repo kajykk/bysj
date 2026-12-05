@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.degradation import record_silent_degradation
 from app.core.ml_decision_thresholds import (
     TEXT_DECISION_STATE_HIGH_RISK,
+    TEXT_DECISION_STATE_NORMAL,
     TEXT_DECISION_STATE_SUSPECT,
     TEXT_DECISION_THRESHOLD_SOURCE,
     classify_text_probability,
@@ -75,12 +76,26 @@ class TextPredictMixin:
 
             # D2：文本概率三态门控（normal / suspect / high_risk）。
             text_decision_state = ml_result.get("text_decision_state")
+            # fuse_text_signals 仅在危机命中时给出等级；None 表示“尚未判定”，
+            # 不能一律映射成 0。正常概率可按文本阈值给出分数等级；疑似区间
+            # 保留 None 并强制复核。第三人称转述同样保留 None，但 D4 下不
+            # 因文本概率追加本人复核原因；若融合层另有危机/高分原因则仍复核。
             risk_level = fusion["risk_level"]
             requires_human_review = bool(fusion["requires_human_review"])
             review_reasons = list(fusion["review_reasons"])
             third_person_only = bool(
                 crisis_result.get("third_person_matches")
             ) and not crisis_result["crisis_detected"]
+
+            if (
+                risk_level is None
+                and not third_person_only
+                and text_decision_state == TEXT_DECISION_STATE_NORMAL
+            ):
+                risk_level = self._score_to_level(
+                    float(fusion["sentiment_score"]) * 100.0,
+                    modality="text",
+                )
 
             # D4：第三人称/转述命中只记录，不因文本概率把本人风险升级。
             if not third_person_only:
@@ -101,6 +116,8 @@ class TextPredictMixin:
                 "sentiment_label": fusion["sentiment_label"],
                 "sentiment_score": fusion["sentiment_score"],
                 "distress_score": fusion["distress_score"],
+                # 统一风险分口径为 0–100；_common 持久化直接读取 risk_score。
+                "risk_score": fusion["distress_score"],
                 "crisis_score": crisis_result["crisis_score"],
                 "risk_factors": text_analysis["risk_factors"],
                 "protective_factors": text_analysis["protective_factors"],

@@ -111,38 +111,19 @@
           <strong>{{ t('crisis.seekHelp') }}</strong>
         </template>
       </el-alert>
-      <div class="crisis-hotlines">
-        <div class="hotline-item">
+      <div class="crisis-emergency">
+        <div class="emergency-item">
           <el-icon><AppIcon name="phone" /></el-icon>
-          <div class="hotline-info">
-            <div class="hotline-name">
-              {{ t('crisis.hotlines.national24hNumber') }}
+          <div class="emergency-info">
+            <div class="emergency-name">
+              {{ t('crisis.emergencyTitle') }}
             </div>
-            <div class="hotline-number">
-              {{ t('crisis.hotlines.national24h') }}
+            <div class="emergency-number">
+              {{ t('crisis.emergencyNumber') }}
             </div>
-          </div>
-        </div>
-        <div class="hotline-item">
-          <el-icon><AppIcon name="phone" /></el-icon>
-          <div class="hotline-info">
-            <div class="hotline-name">
-              {{ t('crisis.hotlines.beijingCrisisNumber') }}
-            </div>
-            <div class="hotline-number">
-              {{ t('crisis.hotlines.beijingCrisis') }}
-            </div>
-          </div>
-        </div>
-        <div class="hotline-item">
-          <el-icon><AppIcon name="phone" /></el-icon>
-          <div class="hotline-info">
-            <div class="hotline-name">
-              {{ t('crisis.hotlines.lifeLineNumber') }}
-            </div>
-            <div class="hotline-number">
-              {{ t('crisis.hotlines.lifeLine') }}
-            </div>
+            <p class="emergency-desc">
+              {{ t('crisis.emergencyDesc') }}
+            </p>
           </div>
         </div>
       </div>
@@ -389,35 +370,40 @@ onUnmounted(() => {
   text-align: center;
 }
 
-.crisis-hotlines {
+.crisis-emergency {
   margin: 16px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
-.hotline-item {
+.emergency-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding: 12px 16px;
   border-radius: var(--radius-md);
   background: var(--danger-light);
 }
 
-.hotline-info {
+.emergency-info {
+  flex: 1;
   text-align: left;
 }
 
-.hotline-name {
+.emergency-name {
   font-size: var(--font-size-small);
   color: var(--text-regular);
 }
 
-.hotline-number {
+.emergency-number {
   font-size: var(--font-size-large);
   font-weight: 600;
   color: var(--danger-color);
   margin-top: 4px;
+}
+
+.emergency-desc {
+  margin: 6px 0 0;
+  color: var(--text-regular);
+  font-size: var(--font-size-extra-small);
+  line-height: 1.6;
 }
 </style>

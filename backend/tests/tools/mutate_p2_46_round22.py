@@ -49,8 +49,8 @@ CASES = (
     {
         "cid": "T1",
         "path": README,
-        "old": "**341 处 except 候选**全部裁定：已接线 109",
-        "new": "**342 处 except 候选**全部裁定：已接线 109",
+        # 历史硬编码 341/109 已随源码演进而过期；运行时从 README 提取总数。
+        "dynamic": "except_total",
         "target": NUMBERS_TEST,
         "expect": "[readme.buckets]",
         "why": "probe 类：桶计数由 classify 产物钉住（锚点含 ** 强调符，见 §七.3 的踩坑）",
@@ -67,8 +67,7 @@ CASES = (
     {
         "cid": "T3",
         "path": README,
-        "old": "88 处划分与挑优调用点",
-        "new": "188 处划分与挑优调用点",
+        "dynamic": "leakage_calls",
         "target": NUMBERS_TEST,
         "expect": "[readme.scan]",
         "why": "probe 类：扫描入口数现场复算",
@@ -153,8 +152,21 @@ def main() -> int:
         for case in CASES:
             cid = case["cid"]
             path = case["path"]
-            old = case["old"]
-            new = case["new"]
+            old = case.get("old")
+            new = case.get("new")
+            if case.get("dynamic") == "except_total":
+                match = re.search(r"\*\*(\d+) 处 except 候选\*\*", README.read_text(encoding="utf-8"))
+                if not match:
+                    raise AssertionError("README 中找不到 except 候选总数")
+                old = match.group(0)
+                new = f"**{int(match.group(1)) + 1} 处 except 候选**"
+            elif case.get("dynamic") == "leakage_calls":
+                match = re.search(r"\*\*(\d+) 处划分与挑优调用点\*\*", README.read_text(encoding="utf-8"))
+                if not match:
+                    raise AssertionError("README 中找不到划分与挑优调用点总数")
+                old = match.group(0)
+                new = f"**{int(match.group(1)) + 1} 处划分与挑优调用点**"
+            assert old is not None and new is not None
             log()
             log(f"[{cid}] {path.name}：{old.strip()!r} → {new.strip()!r}")
             log(f"     强度：强（{case['why']}）")

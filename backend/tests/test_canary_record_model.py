@@ -83,11 +83,19 @@ class TestCanaryRecordModel:
         # Phase 1 P1-D-8 新增了 CheckConstraint，__table_args__ 现在包含 Index + CheckConstraint
         # 只过滤 Index 类型，验证复合索引存在
         indexes = [arg for arg in table_args if isinstance(arg, SAIndex)]
-        assert len(indexes) == 2
+        assert len(indexes) == 3
 
         idx_names = [arg.name for arg in indexes]
         assert "ix_canary_records_status_started_at" in idx_names
         assert "ix_canary_records_version_created_at" in idx_names
+        assert "uq_canary_records_single_running" in idx_names
+
+        single_running_idx = indexes[
+            idx_names.index("uq_canary_records_single_running")
+        ]
+        assert single_running_idx.unique is True
+        assert single_running_idx.dialect_options["sqlite"]["where"] is not None
+        assert single_running_idx.dialect_options["postgresql"]["where"] is not None
 
     async def _async_test_db_write_and_read(self, db_session: AsyncSession) -> None:
         """异步辅助：测试数据库写入和读取"""
@@ -127,7 +135,10 @@ class TestCanaryRecordModel:
                 version="v1.5.0", status=CanaryStatus.RUNNING, traffic_percent=5
             ),
             CanaryRecord(
-                version="v1.5.0", status=CanaryStatus.RUNNING, traffic_percent=25
+                version="v1.5.0",
+                status=CanaryStatus.RUNNING,
+                traffic_percent=25,
+                route_prefix="/api/v1/reports",
             ),
             CanaryRecord(
                 version="v1.4.0", status=CanaryStatus.ROLLED_BACK, traffic_percent=0

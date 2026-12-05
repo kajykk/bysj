@@ -14,6 +14,7 @@ from app.core.exceptions import ModelException
 from app.core.openapi_responses import COMMON_ERROR_RESPONSES
 from app.core.rate_limit import limiter
 from app.core.response import ok
+from app.core.risk_thresholds import ensure_finite_score
 from app.models.user import User
 from app.schemas.common import ApiResponse
 from app.schemas.model_predict import (
@@ -47,18 +48,43 @@ async def _create_review_task(result: dict, user_id: int) -> None:
     from app.schemas.review import ReviewPriority, ReviewTaskCreate
     from app.services.review_service import ReviewService
 
-    # 确定优先级
+    # 确定优先级。文本“疑似/第三人称未判定”在响应中保留 null，但复核任务
+    # 的 risk_level 是非空字段；需要人工复核时以 1 级作为保守下限，不能把
+    # “未判定”当成 0 级无风险。
+    raw_level = result.get("risk_level")
+    risk_level = int(raw_level) if raw_level is not None else 0
+    needs_review = bool(
+        result.get("requires_human_review")
+        or result.get("review_required")
+        or result.get("crisis_override")
+    )
+    if raw_level is None and needs_review:
+        risk_level = max(risk_level, 1)
+
     priority = ReviewPriority.NORMAL_REVIEW
     if result.get("crisis_override"):
         priority = ReviewPriority.CRISIS_REVIEW
-    elif result.get("risk_level", 0) >= 3:
+    elif risk_level >= 3:
         priority = ReviewPriority.HIGH_RISK_REVIEW
 
+    raw_score = result.get("risk_score")
+    if raw_score is None:
+        raw_score = result.get("distress_score")
+    if raw_score is None and result.get("sentiment_score") is not None:
+        raw_score = float(result["sentiment_score"]) * 100
+    risk_score = float(raw_score) if raw_score is not None else 0.0
+    # 非有限值不能进入 min/max：Python 中 NaN 会被 max 保留、再被 min
+    # 转成 100，从而把“算不出来”伪造成最高风险。这里直接拒绝写入任务。
+    ensure_finite_score(risk_score, context="review_task.risk_score")
+    # review_tasks 有 0–100 CHECK；越界但有限的上游分数钳到合法区间。
+    risk_score = max(0.0, min(100.0, risk_score))
+
+    review_triggers = result.get("review_triggers") or result.get("review_reasons") or []
     review_data = ReviewTaskCreate(
         user_id=user_id,
-        risk_level=result.get("risk_level", 0),
-        risk_score=result.get("risk_score", 0),
-        review_triggers=result.get("review_triggers", []),
+        risk_level=risk_level,
+        risk_score=risk_score,
+        review_triggers=review_triggers,
         crisis_override=result.get("crisis_override", False),
         priority=priority,
     )
@@ -206,6 +232,12 @@ async def predict_text(
             # P2-35 第三批：危机事件落库失败 = 最高危的静默丢失（预测返回正常，
             # 调用方无从知道危机事件没记下来），必须可观测
             record_silent_degradation("api.model_predict.predict.crisis_record_failed")
+
+    # 文本三态门控中的 suspect/high_risk 以及危机命中必须进入人工复核队列；
+    # 不能只在响应里设置 requires_human_review。服务按用户已有 pending 任务
+    # 幂等更新，避免每次预测都新增一条任务。
+    if result.get("requires_human_review") or result.get("crisis_override"):
+        _create_review_task_sync(result, current_user.id)
 
     _save_assessment_sync(result, current_user.id, "text", {"text": payload.text})
     return ok(result)

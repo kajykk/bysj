@@ -78,17 +78,6 @@
         </div>
       </div>
       <div class="contact-item">
-        <el-icon><AppIcon name="phone" /></el-icon>
-        <div>
-          <p class="contact-label">
-            {{ t('help.phoneLabel') }}
-          </p>
-          <p class="contact-value">
-            400-000-0000
-          </p>
-        </div>
-      </div>
-      <div class="contact-item">
         <el-icon><AppIcon name="clock" /></el-icon>
         <div>
           <p class="contact-label">

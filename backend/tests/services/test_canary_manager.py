@@ -36,6 +36,31 @@ def _default_thresholds() -> dict:
     }
 
 
+def _mock_duplicate_running_rows(
+    monkeypatch: pytest.MonkeyPatch,
+    db_session: AsyncSession,
+    rows: list[CanaryRecord],
+) -> None:
+    """在查询结果层模拟历史遗留的重复 RUNNING 脏数据。
+
+    ``uq_canary_records_single_running`` 会拒绝新写入的同作用域重复 RUNNING；
+    这些用例验证的是读取/冲突检查对历史脏数据的兼容路径，因此只 mock 查询结果，
+    不删除或放宽数据库唯一索引，也不把重复行真正插入数据库。
+    """
+    from sqlalchemy.exc import MultipleResultsFound
+
+    latest = max(rows, key=lambda row: row.started_at or datetime.min)
+    query_result = MagicMock()
+    query_result.scalars.return_value.first.return_value = latest
+    # 旧实现的 scalar_one_or_none() 遇到多行时应仍然报错；新实现不得调用它。
+    query_result.scalar_one_or_none.side_effect = MultipleResultsFound(
+        "Multiple rows were found when exactly one was required"
+    )
+    monkeypatch.setattr(
+        db_session, "execute", AsyncMock(return_value=query_result)
+    )
+
+
 @pytest.fixture
 def canary_manager() -> CanaryManager:
     return CanaryManager()
@@ -236,6 +261,7 @@ class TestGetActiveCanary:
         self,
         canary_manager: CanaryManager,
         db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """P0 回归: 多条 RUNNING (数据完整性违规) 时不再抛 MultipleResultsFound.
 
@@ -246,19 +272,22 @@ class TestGetActiveCanary:
         old_time = _naive_utcnow() - timedelta(hours=2)
         new_time = _naive_utcnow()
         old_canary = CanaryRecord(
+            id=1,
             version="v1.4.0-old",
             traffic_percent=10,
             status=CanaryStatus.RUNNING,
             started_at=old_time,
         )
         new_canary = CanaryRecord(
+            id=2,
             version="v1.5.0-new",
             traffic_percent=20,
             status=CanaryStatus.RUNNING,
             started_at=new_time,
         )
-        db_session.add_all([old_canary, new_canary])
-        await db_session.flush()
+        _mock_duplicate_running_rows(
+            monkeypatch, db_session, [old_canary, new_canary]
+        )
 
         result = await canary_manager.get_active_canary(db_session)
         assert result is not None
@@ -1126,21 +1155,25 @@ class TestCanaryConcurrencySafety:
         self,
         canary_manager: CanaryManager,
         db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """遗留重复 RUNNING 时返回最新一条, 不抛 MultipleResultsFound."""
         from sqlalchemy.exc import MultipleResultsFound
 
         base = _naive_utcnow()
-        for idx, offset in enumerate([timedelta(hours=3), timedelta(hours=1), timedelta(0)]):
-            db_session.add(
-                CanaryRecord(
-                    version=f"v-dup-{idx}",
-                    traffic_percent=10,
-                    status=CanaryStatus.RUNNING,
-                    started_at=base - offset,
-                )
+        duplicates = [
+            CanaryRecord(
+                id=idx + 1,
+                version=f"v-dup-{idx}",
+                traffic_percent=10,
+                status=CanaryStatus.RUNNING,
+                started_at=base - offset,
             )
-        await db_session.flush()
+            for idx, offset in enumerate(
+                [timedelta(hours=3), timedelta(hours=1), timedelta(0)]
+            )
+        ]
+        _mock_duplicate_running_rows(monkeypatch, db_session, duplicates)
 
         try:
             result = await canary_manager.get_active_canary(db_session)
@@ -1154,20 +1187,22 @@ class TestCanaryConcurrencySafety:
         self,
         canary_manager: CanaryManager,
         db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """带 route_prefix 的重复 RUNNING 同样不得抛异常."""
         base = _naive_utcnow()
-        for idx, offset in enumerate([timedelta(hours=2), timedelta(hours=0)]):
-            db_session.add(
-                CanaryRecord(
-                    version=f"v-rp-{idx}",
-                    traffic_percent=5,
-                    status=CanaryStatus.RUNNING,
-                    route_prefix="/api/v1/reports",
-                    started_at=base - offset,
-                )
+        duplicates = [
+            CanaryRecord(
+                id=idx + 1,
+                version=f"v-rp-{idx}",
+                traffic_percent=5,
+                status=CanaryStatus.RUNNING,
+                route_prefix="/api/v1/reports",
+                started_at=base - offset,
             )
-        await db_session.flush()
+            for idx, offset in enumerate([timedelta(hours=2), timedelta(hours=0)])
+        ]
+        _mock_duplicate_running_rows(monkeypatch, db_session, duplicates)
 
         result = await canary_manager.get_active_canary(
             db_session, route_prefix="/api/v1/reports"
@@ -1187,28 +1222,29 @@ class TestCanaryConcurrencySafety:
         self,
         canary_manager: CanaryManager,
         db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """重复 RUNNING 存在时 start_canary 必须抛 ValueError 而非 MultipleResultsFound."""
         from sqlalchemy.exc import MultipleResultsFound
 
         base = _naive_utcnow()
-        db_session.add(
+        existing = [
             CanaryRecord(
+                id=1,
                 version="v-existing",
                 traffic_percent=5,
                 status=CanaryStatus.RUNNING,
                 started_at=base - timedelta(hours=1),
-            )
-        )
-        db_session.add(
+            ),
             CanaryRecord(
+                id=2,
                 version="v-existing-2",
                 traffic_percent=5,
                 status=CanaryStatus.RUNNING,
                 started_at=base,
-            )
-        )
-        await db_session.flush()
+            ),
+        ]
+        _mock_duplicate_running_rows(monkeypatch, db_session, existing)
 
         with pytest.raises(ValueError) as exc:
             await canary_manager.start_canary(db_session, version="v-new")

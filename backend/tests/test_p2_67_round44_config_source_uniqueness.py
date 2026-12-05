@@ -25,7 +25,7 @@ import pathlib
 BACKEND = pathlib.Path(__file__).resolve().parents[1]
 
 CONFIG_REL = "app/core/config.py"
-PREDICT_REL = "app/core/model_engine/predict.py"
+PREDICT_STRUCTURED_REL = "app/core/model_engine/predict_structured.py"
 METRICS_REL = "app/api/v1/metrics_helpers.py"
 MAIN_REL = "app/main.py"
 SENTRY_REL = "app/core/sentry.py"
@@ -193,7 +193,9 @@ class TestFallbackDefaults:
         assert {"model_cache_maxsize", "ml_inference_cache_ttl"} <= fields
 
     def test_drift_sites_now_read_settings_directly(self):
-        predict = _func(ast.parse(_read(PREDICT_REL)), "predict_structured")
+        predict = _func(
+            ast.parse(_read(PREDICT_STRUCTURED_REL)), "predict_structured"
+        )
         assert "structured_default_model" in [
             n.attr for n in ast.walk(predict) if isinstance(n, ast.Attribute)
         ], "predict_structured 不再直接读取 settings.structured_default_model"

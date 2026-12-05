@@ -23,6 +23,7 @@ from app.models.user import User
 from app.schemas.review import (
     CrisisEventCreate,
     CrisisEventFilter,
+    ReviewPriority,
     ReviewStats,
     ReviewTaskCreate,
     ReviewTaskFilter,
@@ -146,12 +147,42 @@ class ReviewService:
         existing_task = existing.scalars().first()
 
         if existing_task:
-            # 更新现有任务
-            existing_task.risk_level = data.risk_level
-            existing_task.risk_score = data.risk_score
-            existing_task.review_triggers = json.dumps(data.review_triggers)
-            existing_task.crisis_override = data.crisis_override
-            existing_task.priority = data.priority.value
+            # 同一 pending 任务可能收到同一用户的后续较低风险预测。风险状态
+            # 只能单调升级：否则一次危机任务会被随后的 suspect/normal 覆盖，
+            # 危机标记、优先级和触发原因都会丢失。风险分同样保留历史峰值。
+            priority_rank = {
+                ReviewPriority.NORMAL_REVIEW.value: 0,
+                ReviewPriority.HIGH_RISK_REVIEW.value: 1,
+                ReviewPriority.CRISIS_REVIEW.value: 2,
+            }
+            merged_priority = max(
+                existing_task.priority,
+                data.priority.value,
+                key=lambda value: priority_rank.get(value, 0),
+            )
+            try:
+                existing_triggers = json.loads(existing_task.review_triggers or "[]")
+            except (TypeError, ValueError):
+                # 历史裸字符串不能阻断新预警；保留原文并追加新原因。
+                existing_triggers = (
+                    [existing_task.review_triggers]
+                    if existing_task.review_triggers
+                    else []
+                )
+            if not isinstance(existing_triggers, list):
+                existing_triggers = [str(existing_triggers)]
+            merged_triggers = list(existing_triggers)
+            for trigger in data.review_triggers:
+                if trigger not in merged_triggers:
+                    merged_triggers.append(trigger)
+
+            existing_task.risk_level = max(existing_task.risk_level, data.risk_level)
+            existing_task.risk_score = max(existing_task.risk_score, data.risk_score)
+            existing_task.review_triggers = json.dumps(merged_triggers)
+            existing_task.crisis_override = bool(
+                existing_task.crisis_override or data.crisis_override
+            )
+            existing_task.priority = merged_priority
             # ISS-041 修复：统一 naive UTC，避免 aware/naive datetime 混用
             existing_task.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
             await self.db.commit()

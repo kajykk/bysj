@@ -12,7 +12,6 @@ from typing import Any
 from sqlalchemy import desc, select
 
 from app.core.degradation import record_silent_degradation
-
 from app.core.metrics import (
     canary_traffic_percent,
     model_auc,

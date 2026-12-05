@@ -13,7 +13,8 @@
    —— 证明它不是"跑一次绿就算过"的摆设。
 
 变异见证（见 `tests/tools/mutate_p2_46_round22.py`）：
-直接把 README 里的桶计数 341 改成 342 ⇒ 本文件红；还原后绿。
+直接从当前 README 提取真实桶总数并 +1 构造变异（历史样本曾为 341→342）
+⇒ 本文件红；还原后绿。
 
 测量隔离与跨版本展开（CI 红项两轮复盘，见 `docs/P2_22_ROUND22_PORTFOLIO_AUDIT.md` §八）
 ----------------------------------------------------------------------------------
@@ -38,6 +39,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib.util
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -100,7 +102,8 @@ def test_checker_covers_all_portfolio_docs() -> None:
 @pytest.mark.parametrize(
     ("cid", "original", "tampered"),
     [
-        ("readme.buckets", "341 处 except 候选", "342 处 except 候选"),
+        # None 表示在测试内从当前 README 动态提取真实总数并 +1。
+        ("readme.buckets", None, None),
         ("readme.scan", "101 处划分与挑优调用点", "201 处划分与挑优调用点"),
         ("summary.single_auc", "单特征 AUC 1.0000", "单特征 AUC 0.9999"),
     ],
@@ -109,15 +112,24 @@ def test_gate_catches_single_digit_tampering(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     cid: str,
-    original: str,
-    tampered: str,
+    original: str | None,
+    tampered: str | None,
 ) -> None:
     """自证：改坏一个数字，闸门必须**指名**报出那一条（而不是整体模糊变红）。"""
     checker = _load_checker()
     target = next(check for check in checker.CHECKS if check.cid == cid)
 
     text = target.doc.read_text(encoding="utf-8")
+    if cid == "readme.buckets":
+        # 不把历史 341 钉成永久基线：从当前 README 的完整候选短语提取真值，
+        # 构造 total+1 的确定变异；接线/降级/fail-closed 三个数字保持不变。
+        match = re.search(r"(\d+) 处 except 候选", checker._normalize(text))
+        assert match, "自证样本失效：README 中找不到 except 候选总数"
+        total = int(match.group(1))
+        original = match.group(0)
+        tampered = f"{total + 1} 处 except 候选"
     assert original in text, f"自证样本失效：{target.doc.name} 里找不到 {original!r}"
+    assert tampered is not None and tampered != original
     forged = tmp_path / target.doc.name
     forged.write_text(text.replace(original, tampered), encoding="utf-8")
 

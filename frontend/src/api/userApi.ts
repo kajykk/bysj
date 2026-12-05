@@ -15,6 +15,7 @@ export type {
   InterventionHistoryItem,
   UserBindingInfo,
   WarningItem,
+  WarningEffectiveSettings,
   WarningSettingData,
 } from './userTypes'
 

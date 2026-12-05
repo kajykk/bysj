@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import pathlib
 
 # 拆分后位于 tests/gates/, 目录深度 +1: 原 parents[2] -> parents[3]
@@ -15,6 +16,13 @@ BE = REPO / "backend/app"
 BEPKG = REPO / "backend"
 DOCS = REPO / "docs"
 AUDIT = DOCS / "P2_11_ROUND11_AUDIT.md"
+
+_LOCATOR_PATH = BEPKG / "tests" / "tools" / "p2_11_handler_locator.py"
+_spec = importlib.util.spec_from_file_location("_p2_11_handler_locator_26_29", _LOCATOR_PATH)
+assert _spec is not None and _spec.loader is not None
+_locator = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_locator)
+_locate_except_handler = _locator.locate_except_handler
 
 
 class TestP235Round13Batch26Declined:
@@ -1004,22 +1012,36 @@ class TestP235Round13Batch29Declined:
     # 复核维持「已接线」的 1 处（第六批）
     WIRED_TARGET = (COMMON_REL, 193)
 
+    # 同函数存在多个历史候选/额外 handler 时，用裁定行为锚点消歧。
+    ANCHORS = {
+        (OTEL_REL, 263): "except ImportError",
+        (OTEL_REL, 265): "FastAPI instrumentation failed",
+        (COMMON_REL, 193): "assessment_save_schedule_failed",
+        (COMMON_REL, 270): "continue",
+    }
+
     def _read(self, rel: str) -> str:
         return (BEPKG / rel).read_text(encoding="utf-8")
 
-    @staticmethod
-    def _handler_at(src: str, line: int):
-        tree = ast.parse(src)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.lineno == line:
-                return node
-        return None
+    def _handler(self, rel: str, line: int, fn_name: str):
+        peers = [
+            old_line
+            for candidate_rel, old_line, candidate_fn, _bucket in self.TARGETS
+            if candidate_rel == rel and candidate_fn == fn_name
+        ]
+        return _locate_except_handler(
+            BEPKG / rel,
+            line,
+            fn_name,
+            peer_lines=peers,
+            anchors=self.ANCHORS.get((rel, line), ()),
+        )
 
     def test_thirteen_handlers_exist(self):
-        """存在性核查：13 处 handler 均在原位。"""
+        """存在性核查：13 处候选均能按函数语义与顺序/锚点找到。"""
+        assert len(self.TARGETS) == 13
         for rel, line, fn_name, bucket in self.TARGETS:
-            src = self._read(rel)
-            handler = self._handler_at(src, line)
+            handler = self._handler(rel, line, fn_name)
             assert handler is not None, (
                 f"{rel}:{line}（{fn_name}）handler 消失或位移"
             )
@@ -1029,11 +1051,14 @@ class TestP235Round13Batch29Declined:
 
         `WIRED_TARGET`（`_common.py:193`）不在此列——它已由第六批接线。
         """
-        for rel, line, fn_name, bucket in self.TARGETS:
-            if (rel, line) == self.WIRED_TARGET:
-                continue
+        declined = [
+            target for target in self.TARGETS
+            if (target[0], target[1]) != self.WIRED_TARGET
+        ]
+        assert len(declined) == 12
+        for rel, line, fn_name, bucket in declined:
             src = self._read(rel)
-            handler = self._handler_at(src, line)
+            handler = self._handler(rel, line, fn_name)
             seg = ast.get_source_segment(src, handler) or ""
             assert "record_silent_degradation" not in seg, (
                 f"{rel}:{line}（{fn_name}，裁定 {bucket} 型）被接线 —— "
@@ -1050,7 +1075,9 @@ class TestP235Round13Batch29Declined:
         调用方早已返回 200、用户侧无感 ⇒ 真降级，必须计数。
         """
         src = self._read(self.COMMON_REL)
-        handler = self._handler_at(src, self.WIRED_TARGET[1])
+        handler = self._handler(
+            self.WIRED_TARGET[0], self.WIRED_TARGET[1], "_save_assessment_sync"
+        )
         assert handler is not None, "_save_assessment_sync 的 handler 消失"
         seg = ast.get_source_segment(src, handler) or ""
         assert (
@@ -1190,12 +1217,17 @@ class TestP235Round13Batch29Declined:
         （instrumentation 是可选增强，不是故障），不在此列。
         """
         src = self._read(self.OTEL_REL)
+        fn_by_line = {
+            line: fn_name
+            for rel, line, fn_name, _bucket in self.TARGETS
+            if rel == self.OTEL_REL
+        }
         for line, token in (
             (193, '"STAB-P2-009: OpenTelemetry initialization failed, "'),
             (265, '"STAB-P2-009: FastAPI instrumentation failed: %s"'),
             (288, '"STAB-P2-009: OpenTelemetry shutdown failed: %s"'),
         ):
-            handler = self._handler_at(src, line)
+            handler = self._handler(self.OTEL_REL, line, fn_by_line[line])
             assert handler is not None, f"otel.py:{line} handler 消失"
             seg = ast.get_source_segment(src, handler) or ""
             assert token in seg, f"otel.py:{line} 的 warning 文案消失：{token}"
@@ -1208,12 +1240,17 @@ class TestP235Round13Batch29Declined:
         若有人把它升级成 warning/error，说明运维要把它当故障看，判据需重估。
         """
         src = self._read(self.OTEL_REL)
+        fn_by_line = {
+            line: fn_name
+            for rel, line, fn_name, _bucket in self.TARGETS
+            if rel == self.OTEL_REL
+        }
         for line, token in (
             (211, '"STAB-P2-009: opentelemetry-instrumentation-fastapi not installed, "'),
             (226, '"STAB-P2-009: opentelemetry-instrumentation-sqlalchemy not installed, "'),
             (240, '"STAB-P2-009: opentelemetry-instrumentation-redis not installed, "'),
         ):
-            handler = self._handler_at(src, line)
+            handler = self._handler(self.OTEL_REL, line, fn_by_line[line])
             assert handler is not None, f"otel.py:{line} handler 消失"
             seg = ast.get_source_segment(src, handler) or ""
             assert token in seg, f"otel.py:{line} 的 debug 文案消失：{token}"
@@ -1557,9 +1594,9 @@ class TestP235Round13Batch29Declined:
         调用方从返回值看不出。这是第二十九批 M3 变异暴露的假绿，必须钉住。
         """
         src = self._read(self.COMMON_REL)
-        # 2026-11 最新评估锁改造后 _common.py −8 行，L278 → L270
-        handler = self._handler_at(src, 270)
-        assert handler is not None, "_generate_structured_factors 的 L261 handler 消失"
+        # 旧行号 270 仅为 TARGETS 中的稳定 ID；按函数与 continue 行为定位。
+        handler = self._handler(self.COMMON_REL, 270, "_generate_structured_factors")
+        assert handler is not None, "_generate_structured_factors 的脏数据 handler 消失"
         seg = ast.get_source_segment(src, handler) or ""
         assert ast.unparse(handler.type) == "(TypeError, ValueError)", (
             f"捕获类型漂移为 {ast.unparse(handler.type)}"

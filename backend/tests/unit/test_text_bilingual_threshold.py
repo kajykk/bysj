@@ -77,7 +77,7 @@ class TestBilingualTextThreshold:
 
         with patch.object(engine, "_load_model_async", side_effect=_load):
             with patch(
-                "app.core.model_engine.predict.settings.text_bilingual_decision_threshold",
+                "app.core.model_engine.predict_text.settings.text_bilingual_decision_threshold",
                 0.30,
             ):
                 result = self._run(engine._predict_text_ml("I feel awful and hopeless"))
@@ -96,7 +96,7 @@ class TestBilingualTextThreshold:
 
         with patch.object(engine, "_load_model_async", side_effect=_load_suspect):
             with patch(
-                "app.core.model_engine.predict.settings.text_bilingual_decision_threshold",
+                "app.core.model_engine.predict_text.settings.text_bilingual_decision_threshold",
                 0.30,
             ):
                 result = self._run(engine._predict_text_ml("I feel awful and hopeless"))
@@ -121,7 +121,7 @@ class TestBilingualTextThreshold:
 
         with patch.object(engine, "_load_model_async", side_effect=_load_high):
             with patch(
-                "app.core.model_engine.predict.settings.text_bilingual_decision_threshold",
+                "app.core.model_engine.predict_text.settings.text_bilingual_decision_threshold",
                 0.30,
             ):
                 result = self._run(engine._predict_text_ml("I feel awful and hopeless"))
@@ -163,7 +163,7 @@ class TestBilingualTextThreshold:
 
         with patch.object(engine, "_load_model_async", side_effect=_load):
             with patch(
-                "app.core.model_engine.predict.settings.text_bilingual_decision_threshold",
+                "app.core.model_engine.predict_text.settings.text_bilingual_decision_threshold",
                 0.30,
             ):
                 result = self._run(engine._predict_text_ml(_long_text()))
@@ -258,7 +258,7 @@ class TestBilingualTextThreshold:
 
         with patch.object(engine, "_load_model_async", side_effect=_load):
             with patch(
-                "app.core.model_engine.predict.settings.text_bilingual_decision_threshold",
+                "app.core.model_engine.predict_text.settings.text_bilingual_decision_threshold",
                 0.30,
             ):
                 result = self._run(engine._predict_text_ml("I feel awful and hopeless"))
@@ -294,7 +294,7 @@ class TestBilingualTextThreshold:
 
         with patch.object(engine, "_load_model_async", side_effect=_load):
             with patch(
-                "app.core.model_engine.predict.settings.text_bilingual_decision_threshold",
+                "app.core.model_engine.predict_text.settings.text_bilingual_decision_threshold",
                 0.30,
             ):
                 result = self._run(engine._predict_text_ml("I feel awful and hopeless"))

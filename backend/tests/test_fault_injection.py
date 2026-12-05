@@ -250,13 +250,17 @@ class TestGracefulShutdown:
         """
         from app.main import app
 
-        # 保存原始值
-        original = getattr(app.state, "started", None)
+        # 保存原始值与存在性：测试可能先于 lifespan 执行，此时该属性尚不存在。
+        sentinel = object()
+        original = getattr(app.state, "started", sentinel)
         try:
             app.state.started = False
             # 注意: TestClient 上下文管理器会触发 lifespan,
             # 此处仅验证 mock 后的行为, 不实际请求
             assert app.state.started is False
         finally:
-            if original is not None:
+            if original is sentinel:
+                if hasattr(app.state, "started"):
+                    del app.state.started
+            else:
                 app.state.started = original

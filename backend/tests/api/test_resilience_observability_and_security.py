@@ -34,6 +34,40 @@ def test_upload_rejects_oversized_file(client: TestClient, as_role) -> None:
     assert "20MB" in message
 
 
+def test_upload_rejects_oversized_content_length_before_mime(
+    client: TestClient, as_role, monkeypatch
+) -> None:
+    """明确超限的 Content-Length 必须在 MIME 检查前拒绝。
+
+    本文件名不含 upload，因此 libmagic 缺失时也不会被 collection hook 跳过；
+    这样该安全分支始终有真实执行证据。
+    """
+    from app.api.v1 import user_upload
+
+    as_role("user", 1)
+
+    def _must_not_read_magic(*_args, **_kwargs):
+        raise AssertionError("oversized upload must be rejected before MIME check")
+
+    monkeypatch.setattr(user_upload, "_validate_mime_type", _must_not_read_magic)
+    original_handle_request = client._transport.handle_request
+
+    def _oversized_content_length(request):
+        # 保留 httpx 生成的合法 multipart body，只模拟反向代理看到的大请求头。
+        request.headers["Content-Length"] = str(22 * 1024 * 1024)
+        return original_handle_request(request)
+
+    monkeypatch.setattr(
+        client._transport, "handle_request", _oversized_content_length
+    )
+    res = client.post(
+        "/api/v1/user/upload",
+        files={"file": ("large.txt", b"x", "text/plain")},
+    )
+    assert res.status_code == 400
+    assert "20MB" in res.json()["message"]
+
+
 def test_assessment_submit_writes_risk_log(
     client: TestClient, as_role, seeded_user_id: int
 ) -> None:

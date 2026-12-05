@@ -137,6 +137,8 @@ export interface TextPredictModelResult {
   sentiment_score: number | null
   model_used: string
   distress_score?: number | null
+  /** 统一风险分 0–100；旧后端可能缺省。 */
+  risk_score?: number | null
   crisis_score?: number | null
   crisis_detected?: boolean
   crisis_keywords?: string[]

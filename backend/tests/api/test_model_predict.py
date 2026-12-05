@@ -31,6 +31,140 @@ def model_engine():
     return engine
 
 
+class TestTextReviewTaskScheduling:
+    @pytest.mark.parametrize(
+        ("prediction_result", "should_schedule"),
+        [
+            (
+                {
+                    "prediction": 0,
+                    "probability": 0.4,
+                    "risk_level": None,
+                    "risk_score": 40.0,
+                    "requires_human_review": True,
+                    "review_reasons": ["text_suspect_probability"],
+                    "crisis_override": False,
+                },
+                True,
+            ),
+            (
+                {
+                    "prediction": 0,
+                    "probability": 0.1,
+                    "risk_level": 0,
+                    "risk_score": 10.0,
+                    "requires_human_review": False,
+                    "review_reasons": [],
+                    "crisis_override": False,
+                },
+                False,
+            ),
+        ],
+    )
+    def test_text_endpoint_schedules_review_only_when_required(
+        self,
+        client,
+        as_role,
+        monkeypatch,
+        prediction_result,
+        should_schedule,
+    ):
+        from app.api.v1.model_predict import predict as predict_module
+        from app.services.model_predict_service import ModelPredictService
+
+        as_role("user", 1)
+        result = {
+            "model_used": "test_model",
+            "text_decision_state": "suspect" if should_schedule else "normal",
+            **prediction_result,
+        }
+
+        async def _predict_text(_self, _text):
+            return result
+
+        scheduled = []
+        monkeypatch.setattr(ModelPredictService, "predict_text", _predict_text)
+        monkeypatch.setattr(
+            predict_module,
+            "_create_review_task_sync",
+            lambda payload, user_id: scheduled.append((payload, user_id)),
+        )
+        monkeypatch.setattr(predict_module, "_save_assessment_sync", lambda *_args: None)
+
+        response = client.post(
+            "/api/v1/model/predict/text", json={"text": "最近压力有点大"}
+        )
+
+        assert response.status_code == 200
+        assert len(scheduled) == (1 if should_schedule else 0)
+        if should_schedule:
+            assert scheduled[0][0]["review_reasons"] == [
+                "text_suspect_probability"
+            ]
+            assert response.json()["data"]["risk_level"] is None
+
+    @pytest.mark.asyncio
+    async def test_suspect_result_creates_and_updates_real_review_task(
+        self, db_session, db_connection, seeded_user_id, monkeypatch
+    ):
+        """验证复核服务真实落库及 pending 任务幂等更新，而非仅 mock 调用。"""
+        import json
+
+        import app.api.v1.model_predict as predict_package
+        from app.core.tenant_query import user_tenant_scoped_query
+        from app.models.review import ReviewTask
+        from tests.conftest import SessionFactory
+
+        def _session_on_test_connection():
+            return SessionFactory(bind=db_connection)
+
+        # _create_review_task 内部使用独立 session；绑定到本用例连接后，
+        # 其 commit 被测试夹具的 commit->flush 替换，数据对 db_session 可见。
+        monkeypatch.setattr(
+            predict_package, "AsyncSessionLocal", _session_on_test_connection
+        )
+        _create_review_task = predict_package._create_review_task
+
+        result = {
+            "risk_level": None,
+            "risk_score": 40.0,
+            "requires_human_review": True,
+            "crisis_override": False,
+            "review_reasons": ["text_suspect_probability"],
+        }
+        await _create_review_task(result, seeded_user_id)
+
+        tasks = (
+            await db_session.execute(
+                user_tenant_scoped_query(ReviewTask, tenant_id=1).where(
+                    ReviewTask.user_id == seeded_user_id
+                )
+            )
+        ).scalars().all()
+        assert len(tasks) == 1
+        assert tasks[0].status == "pending"
+        assert tasks[0].risk_level == 1
+        assert tasks[0].risk_score == 40.0
+        assert json.loads(tasks[0].review_triggers) == [
+            "text_suspect_probability"
+        ]
+        task_id = tasks[0].id
+
+        result["risk_score"] = 45.0
+        await _create_review_task(result, seeded_user_id)
+        db_session.expire_all()
+        tasks = (
+            await db_session.execute(
+                user_tenant_scoped_query(ReviewTask, tenant_id=1).where(
+                    ReviewTask.user_id == seeded_user_id
+                )
+            )
+        ).scalars().all()
+        assert len(tasks) == 1
+        assert tasks[0].id == task_id
+        assert tasks[0].risk_score == 45.0
+
+
 class TestModelPredict:
     """ML模型预测测试"""
 

@@ -3,6 +3,7 @@ STB 稳定性基线测试 - TC-STB-HP-000
 测量并记录代码库基线数据
 """
 
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -208,6 +209,12 @@ class TestBaselineMeasurement:
 def generate_baseline_report():
     """测试结束后生成基线报告"""
     yield
+
+    if os.environ.get("DWS_WRITE_BASELINE_REPORT") != "1":
+        # 默认只执行测量与断言，不让全量测试改写仓库根目录的跟踪/交付文件。
+        # 需要人工生成基线时显式设置 DWS_WRITE_BASELINE_REPORT=1。
+        print("[REPORT] 已跳过 BASELINE.md 写入（设置 DWS_WRITE_BASELINE_REPORT=1 可生成）")
+        return
 
     report_path = PROJECT_ROOT / "BASELINE.md"
     with open(report_path, "w", encoding="utf-8") as f:
