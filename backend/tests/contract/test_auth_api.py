@@ -8,11 +8,30 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.deps import get_current_user
 from app.main import app
 
 client = TestClient(app)
 
 pytestmark = pytest.mark.contract
+
+
+@pytest.fixture
+def without_user_override():
+    """临时摘除全局 get_current_user 覆盖，让契约测试走真实鉴权。
+
+    父 conftest 的 autouse override_user_dependency 会把任意请求伪装成
+    CURRENT_USER（内存构造、DB 中不存在），/auth/profile 因查不到用户返回
+    404，把「未认证返回 401」的鉴权契约测成了「已认证但用户不存在」。
+    与 tests/api/test_auth_flow.py::test_get_profile_requires_auth 同惯例：
+    验证鉴权契约时必须摘除该覆盖，并在用例结束后原样恢复。
+    """
+    saved = app.dependency_overrides.pop(get_current_user, None)
+    try:
+        yield
+    finally:
+        if saved is not None:
+            app.dependency_overrides[get_current_user] = saved
 
 
 class TestAuthContract:
@@ -110,24 +129,25 @@ class TestAuthContract:
 class TestUserContract:
     """Contract tests for user endpoints (v1.30: 适配实际路由)."""
 
-    def test_get_user_info_unauthorized(self):
-        """TC-CNT-HP-032: Get user info without token returns 401."""
+    def test_get_user_info_unauthorized(self, without_user_override):
+        """TC-CNT-HP-032: 无 token 访问 profile 必须返回 401（真实鉴权）。"""
         response = client.get("/api/v1/auth/profile")
 
-        assert response.status_code in (401, 405)  # 405: PUT-only endpoint
+        assert response.status_code == 401, response.text
 
-    def test_get_user_info_with_token(self):
-        """TC-CNT-HP-033: Get user info with valid token returns user data."""
+    def test_get_user_info_with_token(self, without_user_override):
+        """TC-CNT-HP-033: 无效 token 访问 profile 必须返回 401（真实鉴权）。
+
+        ``test_token`` 不是合法 JWT，decode_token 抛 PyJWTError 后
+        get_current_user 转 401。原断言把 404 以外的一堆状态码都算通过，
+        掩盖了「override 让用户凭空存在」的夹具缺陷。
+        """
         response = client.get(
             "/api/v1/auth/profile",
             headers={"Authorization": "Bearer test_token"},
         )
 
-        assert response.status_code in (200, 401, 405)
-
-        if response.status_code == 200:
-            data = response.json()
-            assert "data" in data or "id" in data
+        assert response.status_code == 401, response.text
 
     def test_update_user_info_schema(self):
         """TC-CNT-HP-034: Update user info accepts valid data."""

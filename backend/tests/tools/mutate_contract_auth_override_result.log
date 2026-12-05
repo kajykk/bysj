@@ -1,0 +1,8 @@
+=== BASELINE (修复态) ===
+[green] rc=0 :: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html | 2 passed, 3 warnings in 3.10s
+=== M1 (override 未摘除) ===
+[red] rc=1 :: FAILED tests/contract/test_auth_api.py::TestUserContract::test_get_user_info_with_token | 2 failed, 3 warnings in 3.09s
+=== RESTORED (修复态) ===
+[restore] rc=0 :: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html | 2 passed, 3 warnings in 2.64s
+BYTE_IDENTICAL = True
+VERDICT = PASS

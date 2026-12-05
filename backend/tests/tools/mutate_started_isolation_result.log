@@ -1,0 +1,9 @@
+=== BASELINE (修复态 + 残留注入) ===
+[green] rc=0 :: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html | 2 passed, 3 warnings in 2.79s
+=== M1 (去掉 health 隔离 + 残留注入) ===
+[red] rc=1 :: FAILED tests/api/test_health_and_admin_logs.py::test_health_startup_returns_started_flag | 1 failed, 1 passed, 3 warnings in 2.73s
+=== RESTORED (修复态 + 残留注入) ===
+[restore] rc=0 :: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html | 2 passed, 3 warnings in 2.66s
+HEALTH_BYTE_IDENTICAL = True
+RESIDUAL_REMOVED = True
+VERDICT = PASS

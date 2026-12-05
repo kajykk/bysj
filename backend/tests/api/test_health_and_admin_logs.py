@@ -34,8 +34,20 @@ def test_health_ready_returns_checks(client: TestClient) -> None:
     assert "database" in body["checks"]
 
 
-def test_health_startup_returns_started_flag(client: TestClient) -> None:
-    """P0-1.1: /health/startup 启动探针, 应用启动后返回 started=True."""
+def test_health_startup_returns_started_flag(
+    client: TestClient, monkeypatch
+) -> None:
+    """P0-1.1: /health/startup 启动探针, 应用启动后返回 started=True.
+
+    ``app.state.started`` 是模块级可变全局，会话级 lifespan 只设置一次；
+    同 worker 上故障注入类用例会临时改写它，残留时本用例在 CI xdist 下
+    偶发红（2026-12-05 实测 gw0 97% 处 404/200 但 started=False）。
+    这里显式钉住被测状态，使断言只检验「端点正确反映 started」，
+    不依赖其它用例是否恰好清理干净。断言强度不变。
+    """
+    from app.main import app
+
+    monkeypatch.setattr(app.state, "started", True, raising=False)
     res = client.get("/health/startup")
     assert res.status_code == 200
     body = res.json()

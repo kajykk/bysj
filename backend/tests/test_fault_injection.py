@@ -243,24 +243,17 @@ class TestFrontendMetricsResilience:
 class TestGracefulShutdown:
     """故障场景 6: 应用关闭时的优雅退出."""
 
-    def test_startup_check_reports_not_started_initially(self) -> None:
+    def test_startup_check_reports_not_started_initially(self, monkeypatch) -> None:
         """/health/startup 在启动完成前应返回 starting 状态.
 
         通过 mock app.state.started = False 验证.
         """
         from app.main import app
 
-        # 保存原始值与存在性：测试可能先于 lifespan 执行，此时该属性尚不存在。
-        sentinel = object()
-        original = getattr(app.state, "started", sentinel)
-        try:
-            app.state.started = False
-            # 注意: TestClient 上下文管理器会触发 lifespan,
-            # 此处仅验证 mock 后的行为, 不实际请求
-            assert app.state.started is False
-        finally:
-            if original is sentinel:
-                if hasattr(app.state, "started"):
-                    del app.state.started
-            else:
-                app.state.started = original
+        # 用 monkeypatch 而非手写 try/finally：它会按属性原值（含"原本不存在"）
+        # 自动恢复，避免本用例在 lifespan 前后交错时给同 worker 的后续用例
+        # 留下 started=False 残留（CI xdist 下曾令 health 探针偶发红）。
+        monkeypatch.setattr(app.state, "started", False, raising=False)
+        # 注意: TestClient 上下文管理器会触发 lifespan,
+        # 此处仅验证 mock 后的行为, 不实际请求
+        assert app.state.started is False
