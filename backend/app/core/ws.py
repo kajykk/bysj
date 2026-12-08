@@ -160,6 +160,47 @@ class ConnectionManager:
         # 步骤 2: 通过 Redis pubsub 发布给其他 workers
         await self._publish_to_redis(user_id, message)
 
+    async def revoke_user_connections(
+        self,
+        user_id: int,
+        *,
+        reason: str = "登录状态已失效，请重新登录",
+        code: int = 4001,
+    ) -> None:
+        """关闭该用户在本节点的连接，并通知其他节点执行相同关闭。
+
+        必须只在账号变更事务提交成功后调用；Redis 失败时本地关闭仍立即生效，
+        其他节点由 WebSocket 循环中的定期账号状态复核兜底。
+        """
+        message = {
+            "type": "session_revoked",
+            "code": code,
+            "message": reason,
+        }
+        await self._local_revoke_user_connections(user_id, reason=reason, code=code)
+        await self._publish_to_redis(user_id, message)
+
+    async def _local_revoke_user_connections(
+        self, user_id: int, *, reason: str, code: int
+    ) -> None:
+        connections = list(self._connections.get(user_id, []))
+        for ws in connections:
+            try:
+                await ws.send_text(
+                    json.dumps(
+                        {"type": "session_revoked", "code": code, "message": reason},
+                        ensure_ascii=False,
+                    )
+                )
+            except Exception as exc:
+                logger.debug("WebSocket revocation notice failed user_id=%s: %s", user_id, exc)
+            try:
+                await ws.close(code=code, reason=reason[:120])
+            except Exception as exc:
+                logger.debug("WebSocket revocation close failed user_id=%s: %s", user_id, exc)
+            finally:
+                await self.disconnect(user_id, ws)
+
     async def _local_send_to_user(self, user_id: int, message: dict) -> None:
         """P2-1: 仅本进程内投递消息. 不触发 Redis pubsub."""
         connections = self._connections.get(user_id, [])
@@ -345,7 +386,14 @@ class ConnectionManager:
             except ValueError:
                 logger.warning("WebSocket pubsub invalid channel: %s", channel)
                 return
-            await self._local_send_to_user(user_id, message)
+            if message.get("type") == "session_revoked":
+                await self._local_revoke_user_connections(
+                    user_id,
+                    reason=str(message.get("message") or "登录状态已失效，请重新登录"),
+                    code=int(message.get("code") or 4001),
+                )
+            else:
+                await self._local_send_to_user(user_id, message)
 
     @property
     def online_count(self) -> int:
@@ -503,6 +551,23 @@ async def websocket_endpoint(ws: WebSocket, user_id: int) -> None:
         _inc_ws_auth_failure("user_inactive")
         await ws.close(code=4003, reason="用户不存在或已被禁用")
         return
+    token_version = token_data.get("ver", 0)
+    current_version = getattr(user, "token_version", 0)
+    if not isinstance(current_version, int) or isinstance(current_version, bool):
+        current_version = 0
+    if (
+        not isinstance(token_version, int)
+        or isinstance(token_version, bool)
+        or token_version != current_version
+    ):
+        _inc_ws_auth_failure("token_version_mismatch")
+        await ws.close(code=4001, reason="登录状态已失效，请重新登录")
+        return
+
+    if getattr(user, "must_change_password", False) is True:
+        _inc_ws_auth_failure("password_change_required")
+        await ws.close(code=4003, reason="请先修改临时密码")
+        return
 
     if tenant_suspended:
         _inc_ws_auth_failure("tenant_suspended")
@@ -513,20 +578,63 @@ async def websocket_endpoint(ws: WebSocket, user_id: int) -> None:
         await ws.close(code=4009, reason="连接数已达上限，请稍后重试")
         return
 
+    loop = asyncio.get_running_loop()
+    idle_timeout = settings.websocket_idle_timeout_seconds
+    recheck_interval = min(
+        idle_timeout,
+        settings.websocket_auth_recheck_interval_seconds,
+    )
+    idle_deadline = loop.time() + idle_timeout
+    next_recheck = loop.time() + recheck_interval
     try:
         while True:
-            try:
-                # OPT-R3（M-3 修复）：空闲超时由硬编码 300s 改为 settings 配置
-                raw = await asyncio.wait_for(
-                    ws.receive_text(),
-                    timeout=settings.websocket_idle_timeout_seconds,
-                )
-            except asyncio.TimeoutError:
-                # P0-P2 修复：idle timeout 后必须从 ws_manager 移除连接，否则连接已关闭
-                # 但仍保留在 _connections 字典中，导致内存泄漏和 online_count 统计错误
-                await ws_manager.disconnect(user_id, ws)
+            now = loop.time()
+            if now >= idle_deadline:
                 await ws.close(code=4000, reason="idle timeout")
                 break
+            if now >= next_recheck:
+                try:
+                    async with AsyncSessionLocal() as db:
+                        current = await db.get(User, user_id)
+                except Exception:
+                    # 临时 DB 故障不主动断开健康长连接；下一个周期继续复核。
+                    logger.warning(
+                        "websocket.auth.recheck_db_error user_id=%s", user_id, exc_info=True
+                    )
+                    record_silent_degradation("core.ws.auth_recheck_db_failed")
+                else:
+                    current_version = getattr(current, "token_version", 0) if current else None
+                    if not isinstance(current_version, int) or isinstance(current_version, bool):
+                        current_version = 0
+                    revoked = (
+                        current is None
+                        or current.status != "active"
+                        or current_version != token_data.get("ver", 0)
+                        or getattr(current, "must_change_password", False) is True
+                    )
+                    if revoked:
+                        await ws.send_text(
+                            json.dumps(
+                                {
+                                    "type": "session_revoked",
+                                    "code": 4001,
+                                    "message": "登录状态已失效，请重新登录",
+                                },
+                                ensure_ascii=False,
+                            )
+                        )
+                        await ws.close(code=4001, reason="登录状态已失效，请重新登录")
+                        break
+                next_recheck = loop.time() + recheck_interval
+
+            wait_timeout = max(0.001, min(idle_deadline, next_recheck) - loop.time())
+            try:
+                # 等待客户端消息；超时只用于驱动下一轮状态复核/空闲判断。
+                raw = await asyncio.wait_for(ws.receive_text(), timeout=wait_timeout)
+            except asyncio.TimeoutError:
+                continue
+            # 任意客户端消息都表示连接活跃，空闲超时从最后一条消息重新计算。
+            idle_deadline = loop.time() + idle_timeout
             try:
                 data = json.loads(raw)
                 msg_type = data.get("type", "ping")
@@ -552,9 +660,13 @@ async def websocket_endpoint(ws: WebSocket, user_id: int) -> None:
             except json.JSONDecodeError:
                 await ws.send_text(json.dumps({"type": "error", "message": "消息格式错误"}, ensure_ascii=False))
     except WebSocketDisconnect:
-        await ws_manager.disconnect(user_id, ws)
+        pass
     except Exception:
         logger.exception("websocket.runtime.error user_id=%s", user_id)
+        # 保留既有 V 型见证：异常路径显式注销，而非仅依赖 finally。
+        await ws_manager.disconnect(user_id, ws)
+    finally:
+        # 正常断线、取消和上述异常路径都在此幂等兜底。
         await ws_manager.disconnect(user_id, ws)
 
 

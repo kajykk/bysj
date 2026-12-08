@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { authApi, type UserInfo } from '@/api/auth'
+import { authApi } from '@/api/auth'
+import type { UserInfo } from '@/types/auth'
 import { refreshAccessToken } from '@/api/request'
 import {
   clearStoredAuth,
@@ -26,6 +27,25 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => !!token.value)
   const role = computed(() => user.value?.role || '')
+  const mustChangePassword = computed(() => user.value?.must_change_password === true)
+
+  function setMustChangePassword(value: boolean) {
+    if (!user.value) return
+    persistAuth({ user: { ...user.value, must_change_password: value } })
+  }
+
+  function mergeProfile(profile: UserInfo) {
+    if (!user.value) return
+    // 保留 token 中的已验证角色；profile 的角色只作为服务端资料同步，
+    // 不能用可能过期的响应覆盖本地会话的角色校验来源。
+    const nextUser = {
+      ...user.value,
+      nickname: profile.nickname,
+      email: profile.email,
+      must_change_password: profile.must_change_password ?? false,
+    }
+    persistAuth({ user: nextUser })
+  }
 
   /**
    * M26 修复（ROUND_23）：内存里的 `role` 是否与后端签发的 token claims 一致。
@@ -184,5 +204,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   const username = computed(() => user.value?.username || '')
 
-  return { token, refreshToken, user, isLoggedIn, role, isRoleVerified, username, login, register, restore, refreshSession, logout, persistAuth, broadcastAuthSync }
+  return { token, refreshToken, user, isLoggedIn, role, mustChangePassword, isRoleVerified, username, login, register, restore, refreshSession, logout, persistAuth, setMustChangePassword, mergeProfile, broadcastAuthSync }
 })

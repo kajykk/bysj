@@ -1987,8 +1987,9 @@ other_raise=382
 
 相对上一份快照（220 / 39 / 382），仅 HTTPException +2，其余不变。
 本次只登记真实复算结果；未逐条归因这 +2 处增量，也不推断其来自哪次提交。
-既有 220/39/382 及更早历史快照继续保留，不回改。README 的静默降级
-348 / W111 / X119 是另一套 except 候选分类口径，与本节 raise 分类互不替代。
+既有 220/39/382 及更早历史快照继续保留，不回改。当时 README 的静默降级
+348 / W111 / X119 是另一套 except 候选分类口径，与本节 raise 分类互不替代；
+当前值见文末 2026-12-06 账号生命周期附录。
 
 ### 追加：实际上传大小守卫后的计数（2026-12-05）
 
@@ -2002,3 +2003,75 @@ other_raise=382
 
 本次增量来自 `_reject_oversized_upload` 中新增的 1 个 HTTPException；
 其余两桶不变。222/39/382 作为同日较早快照保留，不覆盖历史。
+
+### 追加：管理员账号生命周期后的计数（2026-12-06）
+
+以同一 AST 口径复算工作树：
+
+```text
+HTTPException=225
+ServiceError=40
+other_raise=394
+```
+
+本次增量来自 token 版本校验的 2 个 HTTPException、认证刷新错误映射的
+1 个 ServiceError，以及账号服务/认证刷新中的业务异常构造点。
+历史快照继续保留，不回改；本节点只登记真实复算结果。
+
+最终使用 `TestP234RaiseClassificationSynced._classify()` 的同一 AST 口径
+复算为：
+
+```text
+HTTPException=225
+ServiceError=40
+other_raise=395
+```
+
+其中 `other_raise` 的增量包含 refresh 版本校验失败时既有的 `ValueError`
+异常路径。该最终节点用于消除不同临时统计脚本的忽略规则差异。
+
+Review Cycle 1 后，锁等待期间 actor token 版本变化的拒绝路径新增 1 个
+`_error(...)` 调用；按同一 `_classify()` 口径复算：
+
+```text
+HTTPException=225
+ServiceError=40
+other_raise=396
+```
+
+### 追加：账号会话撤销的 #35 候选逐条裁定（2026-12-06）
+
+最终非契约全量暴露 `test_batch6_bucket_counts_pinned` 计数漂移。重新运行
+`scan_p2_35_batch6.py` 与 `classify_p2_35_batch6.py`，当前共 **354** 条候选，
+计数为：
+
+```text
+W=112 / X=122 / G=8 / S=34 / P=15 / D=23 / C=8 /
+H=6 / K=11 / R=4 / M=7 / V=2 / F=2
+```
+
+相对此前 348 条，新增 6 条进入扫描口径的候选（其中正常断线/超时 handler
+原已存在，重构后的 `pass`/`continue` 使其新符合静默条件；其余四个为新增
+异常路径）；没有删除或放宽历史断言。逐项裁定如下：
+
+- `core/ws.py::websocket_endpoint` 的正常 `WebSocketDisconnect`：连接生命周期
+  的预期结束，统一 `finally` 幂等注销。分类器新增仅针对该精确异常类型的
+  优先规则，由 G 粗判改归 **C**；全量模拟确认只影响这一条历史候选。
+- `core/ws.py::websocket_endpoint` 的 `asyncio.TimeoutError`：仅唤醒循环以
+  执行空闲和账号状态复核，随后 `continue`。新增“超时且 continue”窄规则，
+  由 G 改归 **R**；全量模拟确认只影响这一条历史候选。
+- `core/ws.py::websocket_endpoint` 的定期账号复核 DB 查询失败：保留连接、
+  记录 warning，并接入 `core.ws.auth_recheck_db_failed`，下一周期继续重试，
+  计入 **W**。这里不是 fail-closed 拒绝；数据库中的版本/status 撤销事实不受影响。
+- `ConnectionManager._local_revoke_user_connections` 的撤销通知发送失败与
+  关闭帧发送失败：分别记录 debug，并继续关闭/幂等 `disconnect`；单 socket
+  已异常时通知不可达不等于账号撤销失败，按现有口径计入 **X** 留档。
+- `AuthService.notify_sessions_revoked` 的整体通知/发布失败：数据库事务已经
+  提交，HTTP 版本校验与 refresh 撤销仍然有效；可能缺失的是其他节点的即时
+  关闭通知，计入 **X** 留档。Redis 故障时由最长 30 秒的账号状态/版本复核
+  兜底，未声称已完成真实 Redis 多节点故障注入。
+
+同时恢复 `websocket.runtime.error` handler 内的显式 `disconnect` 行为锚点，
+不额外改变既有异常关闭码；`finally` 仍负责正常断线、取消及重复清理的幂等
+兜底。扫描与分类 JSON 已由上述工具重新生成；历史轮次中的 `W=96/X=119`
+等快照保持不变。

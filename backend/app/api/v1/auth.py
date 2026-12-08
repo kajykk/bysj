@@ -189,6 +189,7 @@ async def login(
                     "role": user_info.get("role"),
                     "nickname": user_info.get("nickname"),
                     "email": user_info.get("email"),
+                    "must_change_password": bool(user_info.get("must_change_password")),
                 },
             }
         )

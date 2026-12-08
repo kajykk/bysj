@@ -59,6 +59,20 @@ class TestTextReviewTaskScheduling:
                 },
                 False,
             ),
+            (
+                {
+                    "prediction": 0,
+                    "probability": 0.1,
+                    "risk_level": None,
+                    "risk_score": 10.0,
+                    "requires_human_review": False,
+                    "review_reasons": [],
+                    "crisis_override": False,
+                    "crisis_detected": False,
+                    "third_person_matches": [{"keyword": "自杀"}],
+                },
+                False,
+            ),
         ],
     )
     def test_text_endpoint_schedules_review_only_when_required(
@@ -97,11 +111,16 @@ class TestTextReviewTaskScheduling:
 
         assert response.status_code == 200
         assert len(scheduled) == (1 if should_schedule else 0)
+        # API 保留推理结果的原始等级：suspect 与仅第三人称转述均为 null，
+        # 不能在响应中悄悄转换成 0；保守整数只用于持久化/复核任务。
+        assert (
+            response.json()["data"]["risk_level"]
+            == prediction_result["risk_level"]
+        )
         if should_schedule:
             assert scheduled[0][0]["review_reasons"] == [
                 "text_suspect_probability"
             ]
-            assert response.json()["data"]["risk_level"] is None
 
     @pytest.mark.asyncio
     async def test_suspect_result_creates_and_updates_real_review_task(

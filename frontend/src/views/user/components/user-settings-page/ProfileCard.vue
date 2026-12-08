@@ -64,7 +64,6 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 import { normalizeHttpError } from '@/utils/errorPolicy'
-import { setStoredAuth } from '@/utils/authStorage'
 import { USER_ROLE_ADMIN, USER_ROLE_COUNSELOR, USER_ROLE_SUPER_ADMIN } from '@/utils/roles'
 
 const { t } = useI18n()
@@ -96,11 +95,7 @@ const saveProfile = async () => {
       nickname: profileForm.nickname || undefined,
       email: profileForm.email || undefined
     })
-    if (auth.user) {
-      auth.user.nickname = data.nickname
-      auth.user.email = data.email
-      setStoredAuth({ user: auth.user })
-    }
+    auth.mergeProfile(data)
     ElMessage.success(t('userSettings.profile.saved'))
   } catch (error) {
     ElMessage.error(normalizeHttpError(error, t('userSettings.profile.saveFailed')).detail)

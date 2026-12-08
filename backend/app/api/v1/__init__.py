@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.admin import router as admin_router
+from app.api.v1.admin_accounts import router as admin_accounts_router
 from app.api.v1.admin_metrics import router as admin_metrics_router
 from app.api.v1.alerts import router as alerts_router
 from app.api.v1.analytics_events import router as analytics_events_router
@@ -54,6 +55,7 @@ api_router.include_router(reports_router)
 api_router.include_router(review_router)
 api_router.include_router(counselor_router)
 api_router.include_router(admin_router)
+api_router.include_router(admin_accounts_router)
 api_router.include_router(version_router)
 api_router.include_router(gdpr_router)
 api_router.include_router(gdpr_admin_router)  # ISS-074

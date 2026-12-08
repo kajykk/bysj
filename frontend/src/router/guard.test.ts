@@ -148,6 +148,24 @@ describe('resolveGuardResult', () => {
   })
 })
 
+describe('强制改密引导', () => {
+  const forced = { isLoggedIn: true, role: 'user', roleVerified: true, mustChangePassword: true }
+
+  it('必须改密用户只能访问改密页，手动输入业务 URL 会被送回', () => {
+    expect(resolveGuardResult('/change-password', {}, forced)).toBe(true)
+    for (const path of ['/user/dashboard', '/admin/accounts', '/counselor/users', '/']) {
+      expect(resolveGuardResult(path, {}, forced)).toBe('/change-password')
+    }
+  })
+
+  it('普通用户访问改密页会回到角色首页；未登录访问改密页去登录', () => {
+    expect(
+      resolveGuardResult('/change-password', {}, { isLoggedIn: true, role: 'counselor', roleVerified: true })
+    ).toBe('/counselor/dashboard')
+    expect(resolveGuardResult('/change-password', {}, { isLoggedIn: false, role: '' })).toBe('/login')
+  })
+})
+
 describe('根路径 `/` 重定向（空白壳修复）', () => {
   // `/` 只挂 MainLayout + children，路由表里没有 index 子路由。
   // 修复前 guard 直接放行 ⇒ MainLayout 渲染、内容区空白（登录后 redirect 回 `/` 必现）。

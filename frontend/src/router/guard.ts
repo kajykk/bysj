@@ -14,6 +14,8 @@ export interface GuardAuthState {
    * 缺省 false（fail-closed）：调用方不传即视为不可信。
    */
   roleVerified?: boolean
+  /** 后端返回的临时密码待修改标记；缺省 false 兼容旧调用方。 */
+  mustChangePassword?: boolean
 }
 
 export interface GuardRouteMeta {
@@ -65,6 +67,13 @@ export const resolveGuardResult = (toPath: string, meta: GuardRouteMeta, auth: G
   if (!auth.isLoggedIn) return '/login'
 
   if (!auth.role) return '/login'
+
+  // 临时密码用户只能停留在独立改密页；手动输入任何业务 URL 都会被送回。
+  // 后端 get_current_user 另有强制限制，这里只负责体验层引导。
+  if (auth.mustChangePassword) {
+    return toPath === '/change-password' ? true : '/change-password'
+  }
+  if (toPath === '/change-password') return resolveRoleHome(auth.role)
 
   // 根路径 `/` 只挂了 MainLayout 与 children，没有 index 子路由；直接放行会
   // 渲染出内容区全空白的壳（登录成功后 redirect 回 `/` 时必现）。

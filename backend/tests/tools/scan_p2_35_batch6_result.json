@@ -1,6 +1,6 @@
 {
-  "real_total": 332,
-  "real_wired": 109,
+  "real_total": 338,
+  "real_wired": 110,
   "import_probe": 16,
   "real_list": [
     {
@@ -186,7 +186,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 193,
+      "line": 205,
       "handled": [
         "Exception"
       ],
@@ -196,7 +196,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 145,
+      "line": 157,
       "handled": [
         "Exception"
       ],
@@ -206,7 +206,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 270,
+      "line": 282,
       "handled": [
         "TypeError",
         "ValueError"
@@ -217,7 +217,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 326,
+      "line": 338,
       "handled": [
         "TypeError",
         "ValueError"
@@ -228,7 +228,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 342,
+      "line": 354,
       "handled": [
         "TypeError",
         "ValueError"
@@ -239,7 +239,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 358,
+      "line": 370,
       "handled": [
         "TypeError",
         "ValueError"
@@ -250,7 +250,7 @@
     },
     {
       "file": "app/api/v1/model_predict/_common.py",
-      "line": 374,
+      "line": 386,
       "handled": [
         "TypeError",
         "ValueError"
@@ -261,7 +261,7 @@
     },
     {
       "file": "app/api/v1/model_predict/predict.py",
-      "line": 87,
+      "line": 113,
       "handled": [
         "Exception"
       ],
@@ -271,7 +271,7 @@
     },
     {
       "file": "app/api/v1/model_predict/predict.py",
-      "line": 203,
+      "line": 229,
       "handled": [
         "Exception"
       ],
@@ -592,7 +592,7 @@
     },
     {
       "file": "app/core/config.py",
-      "line": 408,
+      "line": 410,
       "handled": [
         "OSError"
       ],
@@ -602,7 +602,7 @@
     },
     {
       "file": "app/core/config.py",
-      "line": 421,
+      "line": 423,
       "handled": [
         "OSError"
       ],
@@ -622,7 +622,7 @@
     },
     {
       "file": "app/core/deps.py",
-      "line": 201,
+      "line": 231,
       "handled": [
         "Exception"
       ],
@@ -1258,7 +1258,7 @@
     },
     {
       "file": "app/core/model_engine/predict_text.py",
-      "line": 158,
+      "line": 175,
       "handled": [
         "Exception"
       ],
@@ -1268,7 +1268,7 @@
     },
     {
       "file": "app/core/model_engine/predict_text.py",
-      "line": 187,
+      "line": 204,
       "handled": [
         "Exception"
       ],
@@ -1278,7 +1278,7 @@
     },
     {
       "file": "app/core/model_engine/predict_text.py",
-      "line": 194,
+      "line": 211,
       "handled": [
         "Exception"
       ],
@@ -1627,7 +1627,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 437,
+      "line": 485,
       "handled": [
         "Exception"
       ],
@@ -1637,7 +1637,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 497,
+      "line": 545,
       "handled": [
         "Exception"
       ],
@@ -1647,7 +1647,17 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 556,
+      "line": 662,
+      "handled": [
+        "WebSocketDisconnect"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/ws.py",
+      "line": 664,
       "handled": [
         "Exception"
       ],
@@ -1657,7 +1667,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 200,
+      "line": 241,
       "handled": [
         "Exception"
       ],
@@ -1667,7 +1677,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 225,
+      "line": 266,
       "handled": [
         "Exception"
       ],
@@ -1677,7 +1687,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 248,
+      "line": 289,
       "handled": [
         "CancelledError"
       ],
@@ -1687,7 +1697,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 250,
+      "line": 291,
       "handled": [
         "Exception"
       ],
@@ -1697,7 +1707,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 323,
+      "line": 364,
       "handled": [
         "JSONDecodeError",
         "TypeError"
@@ -1708,7 +1718,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 456,
+      "line": 504,
       "handled": [
         "CacheUnavailableError"
       ],
@@ -1738,7 +1748,27 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 170,
+      "line": 195,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/ws.py",
+      "line": 199,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/ws.py",
+      "line": 211,
       "handled": [
         "Exception"
       ],
@@ -1748,7 +1778,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 291,
+      "line": 332,
       "handled": [
         "CancelledError"
       ],
@@ -1758,7 +1788,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 294,
+      "line": 335,
       "handled": [
         "Exception"
       ],
@@ -1768,7 +1798,7 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 345,
+      "line": 386,
       "handled": [
         "ValueError"
       ],
@@ -1778,7 +1808,17 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 286,
+      "line": 634,
+      "handled": [
+        "TimeoutError"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/ws.py",
+      "line": 599,
       "handled": [
         "Exception"
       ],
@@ -1788,7 +1828,17 @@
     },
     {
       "file": "app/core/ws.py",
-      "line": 307,
+      "line": 327,
+      "handled": [
+        "Exception"
+      ],
+      "wired": true,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/core/ws.py",
+      "line": 348,
       "handled": [
         "Exception"
       ],
@@ -2190,7 +2240,7 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 358,
+      "line": 378,
       "handled": [
         "Exception"
       ],
@@ -2200,7 +2250,7 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 642,
+      "line": 669,
       "handled": [
         "CacheUnavailableError"
       ],
@@ -2210,7 +2260,17 @@
     },
     {
       "file": "app/services/auth_service.py",
-      "line": 697,
+      "line": 757,
+      "handled": [
+        "Exception"
+      ],
+      "wired": false,
+      "fire_and_forget": false,
+      "returns": null
+    },
+    {
+      "file": "app/services/auth_service.py",
+      "line": 724,
       "handled": [
         "PyJWTError",
         "ValueError",
@@ -2788,7 +2848,7 @@
     },
     {
       "file": "app/services/review_service.py",
-      "line": 66,
+      "line": 67,
       "handled": [
         "TypeError",
         "ValueError"
@@ -2799,7 +2859,7 @@
     },
     {
       "file": "app/services/review_service.py",
-      "line": 193,
+      "line": 224,
       "handled": [
         "Exception"
       ],
@@ -2919,7 +2979,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 131,
+      "line": 132,
       "handled": [
         "Exception"
       ],
@@ -2929,7 +2989,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 174,
+      "line": 175,
       "handled": [
         "TypeError",
         "ValueError"
@@ -2940,7 +3000,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 189,
+      "line": 190,
       "handled": [
         "TypeError",
         "ValueError"
@@ -2951,7 +3011,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 206,
+      "line": 207,
       "handled": [
         "TypeError",
         "ValueError"
@@ -2962,7 +3022,7 @@
     },
     {
       "file": "app/services/user_data_service.py",
-      "line": 221,
+      "line": 222,
       "handled": [
         "TypeError",
         "ValueError"

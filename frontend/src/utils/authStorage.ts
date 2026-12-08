@@ -186,7 +186,7 @@ function _sanitizeUserForStorage(user: UserInfo): Record<string, unknown> {
  * 注意：这里的校验只是**前端 UI 层**的自保，真实数据仍由后端 403 拦截
  * （见 docs/P2_23B_FRONTEND_AUDIT.md 的边界声明）。
  */
-const USER_ALLOWED_FIELDS: readonly string[] = ['id', 'username', 'role', 'nickname']
+const USER_ALLOWED_FIELDS: readonly string[] = ['id', 'username', 'role', 'nickname', 'must_change_password']
 
 function _isValidStoredUser(value: unknown): value is UserInfo {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
@@ -198,6 +198,7 @@ function _isValidStoredUser(value: unknown): value is UserInfo {
   if (typeof obj.username !== 'string' || obj.username === '') return false
   if (!isKnownRole(obj.role)) return false
   if (obj.nickname !== undefined && typeof obj.nickname !== 'string') return false
+  if (obj.must_change_password !== undefined && typeof obj.must_change_password !== 'boolean') return false
   return true
 }
 

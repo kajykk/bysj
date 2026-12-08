@@ -74,6 +74,7 @@ function stopProgress() {
 const routes = [
   { path: '/login', component: () => import('@/views/login/LoginPage.vue') },
   { path: '/reset-password', component: () => import('@/views/login/ResetPasswordPage.vue') },
+  { path: '/change-password', component: () => import('@/views/auth/ForceChangePasswordPage.vue') },
   {
     path: '/',
     component: () => import('@/layouts/MainLayout.vue'),
@@ -144,6 +145,7 @@ const routes = [
       },
       // Admin routes - lazy loaded
       { path: 'admin/dashboard', alias: '/admin/dashboard', component: () => import('@/views/admin/AdminDashboard.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.home' } },
+      { path: 'admin/accounts', alias: '/admin/users', component: () => import('@/views/admin/AdminAccountsPage.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.accounts' } },
       { path: 'admin/templates', alias: ['/admin/templates', '/admin/intervention-library'], component: () => import('@/views/admin/AdminTemplatesPage.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.templates' } },
       { path: 'admin/settings', alias: '/admin/settings', component: () => import('@/views/admin/AdminSettingsPage.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.settings', keepAlive: true } },
       {
@@ -264,7 +266,8 @@ router.beforeEach((to, from) => {
       role: auth.role,
       // M26 修复（ROUND_23）：角色是否来自已验证来源（token claims 与
       // 内存角色一致）。仅凭 localStorage 占位值不放行管理端。
-      roleVerified: auth.isRoleVerified
+      roleVerified: auth.isRoleVerified,
+      mustChangePassword: auth.mustChangePassword
     }
   )
 

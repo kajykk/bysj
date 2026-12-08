@@ -62,6 +62,29 @@ describe('auth store', () => {
     expect(store.user?.username).toBe('alice')
   })
 
+  it('mergeProfile synchronizes forced-password state without changing verified role', () => {
+    sessionStorage.setItem('token', 'access-current')
+    localStorage.setItem('user', JSON.stringify({
+      id: 1, username: 'alice', role: 'user', must_change_password: true,
+    }))
+    const store = useAuthStore()
+    store.restore()
+
+    store.mergeProfile({
+      id: 1,
+      username: 'alice',
+      role: 'user',
+      nickname: 'Alice',
+      email: 'alice@example.com',
+      must_change_password: false,
+    })
+
+    expect(store.mustChangePassword).toBe(false)
+    expect(store.user?.nickname).toBe('Alice')
+    expect(store.user?.role).toBe('user')
+    expect(JSON.parse(localStorage.getItem('user') || '{}').must_change_password).toBe(false)
+  })
+
   it('refreshSession logs out when refresh fails', async () => {
     const { refreshAccessToken } = await import('@/api/request')
     sessionStorage.setItem('token', 'access-old')

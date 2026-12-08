@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.contracts import (
@@ -56,6 +56,14 @@ class User(Base):
     email_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     phone: Mapped[str | None] = mapped_column(EncryptedString(20, field="phone"), nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    # 管理员创建/重置的临时密码必须在首次登录后修改；存量用户默认不强制。
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    # access/refresh JWT 的版本声明；停用、改角色、重置密码时递增。
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     role: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default=USER_STATUS_ACTIVE, index=True)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

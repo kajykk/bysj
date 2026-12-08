@@ -4,6 +4,7 @@ import request, {
   requestData,
   requestPageData,
   resetUnauthorizedRedirecting,
+  setPasswordChangeRequiredHandler,
   setRedirectToLogin,
 } from './request'
 import { clearStoredAuth, getStoredToken, setStoredAuth } from '@/utils/authStorage'
@@ -18,6 +19,7 @@ const ElMessageMock = vi.hoisted(() => ({
 // 循环依赖治理后：request.ts 不再动态 import @/router，改为通过 setRedirectToLogin 注入回调。
 // 原 vi.mock('@/router') 已无对应被测代码可拦截，移除并改为注入 mock 回调。
 const redirectHandlerMock = vi.fn()
+const passwordChangeRequiredHandlerMock = vi.fn()
 
 // 模拟 element-plus 的 ElMessage
 // R-003 修复：request.ts 已改为显式 import { ElMessage } from 'element-plus'，
@@ -38,7 +40,7 @@ vi.mock('element-plus/es/components/message/index', () => ({
 //   让 normalizeHttpErrorInfo 跳过 error.message fallback 直接使用 fallback '请求失败'。
 function makeError(
   status: number,
-  data: { detail?: string; message?: string } = {},
+  data: { detail?: string; message?: string; error?: { code?: string } } = {},
   config?: Record<string, unknown>,
   message?: string
 ) {
@@ -69,6 +71,7 @@ describe('request module - 响应拦截器与辅助函数', () => {
     // 注入 mock 回调替代 request.ts 内部的动态 import('@/router')，
     // 避免 401 测试用例触发 jsdom 不支持的 window.location.assign（"navigation to another Document"）
     setRedirectToLogin(redirectHandlerMock)
+    setPasswordChangeRequiredHandler(passwordChangeRequiredHandlerMock)
 
     originalAdapter = request.defaults.adapter
 
@@ -81,6 +84,7 @@ describe('request module - 响应拦截器与辅助函数', () => {
     request.defaults.adapter = originalAdapter as any
     // 还原全局重定向句柄，避免泄漏到其他测试文件
     setRedirectToLogin(null)
+    setPasswordChangeRequiredHandler(null)
   })
 
   describe('response 成功处理器', () => {
@@ -104,6 +108,15 @@ describe('request module - 响应拦截器与辅助函数', () => {
       const error = makeError(403, { detail: '无权限' })
       await expect(responseErrorHandler(error)).rejects.toBe(error)
       expect(ElMessage.warning).not.toHaveBeenCalled()
+    })
+
+    it('PASSWORD_CHANGE_REQUIRED 触发改密引导且不清登录态', async () => {
+      const error = makeError(403, {
+        error: { code: 'PASSWORD_CHANGE_REQUIRED', message: '请先改密' },
+      })
+      await expect(responseErrorHandler(error)).rejects.toBe(error)
+      expect(passwordChangeRequiredHandlerMock).toHaveBeenCalledTimes(1)
+      expect(redirectHandlerMock).not.toHaveBeenCalled()
     })
 
     it('403 detail 缺失同样 reject 且不弹提示', async () => {
@@ -378,14 +391,24 @@ describe('request module - 响应拦截器与辅助函数', () => {
       expect(token).toBeNull()
     })
 
-    it('成功时通过 setStoredAuth 持久化 user', async () => {
+    it('续期只更新 token，不修改已持久化的本人资料', async () => {
+      setStoredAuth({
+        token: 'old-token',
+        user: { id: 1, username: 'u', role: 'user', must_change_password: true },
+      })
       request.defaults.adapter = async () => {
-        return makeResponse({ data: { access_token: 't', user: { id: 1, username: 'u' } } })
+        return makeResponse({
+          data: {
+            access_token: 't',
+            // 即使响应意外带了额外字段，也不得扩大消费面或覆盖本地资料。
+            user: { id: 999, username: 'unexpected', role: 'admin' },
+          },
+        })
       }
 
       await refreshAccessToken()
       const stored = JSON.parse(localStorage.getItem('user') || 'null')
-      expect(stored).toEqual({ id: 1, username: 'u' })
+      expect(stored).toEqual({ id: 1, username: 'u', role: 'user', must_change_password: true })
     })
 
     // REV-2026-10-20 (S1)：回归锚点。axios 1.x 的 buildFullPath 发生在适配器**之后**

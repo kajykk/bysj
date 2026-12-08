@@ -308,6 +308,8 @@ class Settings(BaseSettings):
     # 默认与原硬编码值一致：认证 10s / 空闲 300s
     websocket_auth_timeout_seconds: float = 10.0
     websocket_idle_timeout_seconds: float = 300.0
+    # 已建立连接的账号状态/版本复核间隔；也是 Redis 撤销通知丢失时的兜底上限。
+    websocket_auth_recheck_interval_seconds: float = 30.0
 
     @field_validator("kill_switch_fail_mode")
     @classmethod

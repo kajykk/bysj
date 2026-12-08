@@ -177,7 +177,6 @@ import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 import { counselorApi } from '@/api/counselorApi'
 import { normalizeHttpError } from '@/utils/errorPolicy'
-import { setStoredAuth } from '@/utils/authStorage'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -256,11 +255,7 @@ const saveProfile = async () => {
       nickname: profileForm.nickname || undefined,
       email: profileForm.email || undefined
     })
-    if (auth.user) {
-      auth.user.nickname = data.nickname
-      auth.user.email = data.email
-      setStoredAuth({ user: auth.user })
-    }
+    auth.mergeProfile(data)
     ElMessage.success(t('userSettings.profile.saved'))
   } catch (error) {
     ElMessage.error(normalizeHttpError(error, t('userSettings.profile.saveFailed')).detail)
@@ -303,11 +298,7 @@ const loadProfile = async () => {
     const data = await authApi.getProfile()
     profileForm.nickname = data.nickname || ''
     profileForm.email = data.email || ''
-    if (auth.user) {
-      auth.user.nickname = data.nickname
-      auth.user.email = data.email
-      setStoredAuth({ user: auth.user })
-    }
+    auth.mergeProfile(data)
   } catch {
     // 拉取失败时保留登录响应里的值，不打断设置页其余功能
   }

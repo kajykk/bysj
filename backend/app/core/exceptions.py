@@ -281,20 +281,17 @@ def install_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         # P1-INFRA-045 修复：复用 request.state.request_id
         req_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
-        # H-Core-8 修复：将 settings 导入与环境判断移到循环外，避免每个错误重复导入与比较
-        from app.core.config import settings
-
-        is_production = settings.app_env.lower() == "production"
         errors = exc.errors()
         serializable_errors: list[dict[str, Any]] = []
         for err in errors:
-            ser_err = dict(err)
-            if "ctx" in ser_err and "error" in ser_err["ctx"]:
-                ser_err["ctx"]["error"] = str(ser_err["ctx"]["error"])
-            # P1-SEC-020 修复：生产环境移除输入值（input 字段），防止信息泄露
-            if is_production:
-                ser_err.pop("input", None)
-                ser_err.pop("url", None)
+            # input 可能是整个请求体（例如缺少另一个字段），ctx 也可能携带
+            # 原始值；字段黑名单无法覆盖 passwordHash、驼峰命名或未来新增
+            # 凭据。所有环境只返回安全的错误元数据，绝不反射请求体/上下文。
+            ser_err = {
+                key: err[key]
+                for key in ("type", "loc", "msg")
+                if key in err
+            }
             serializable_errors.append(ser_err)
 
         return JSONResponse(

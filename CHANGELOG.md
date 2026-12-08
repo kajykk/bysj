@@ -10,6 +10,15 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-06 · 管理员账号生命周期与临时密码闭环
+
+- **账号管理**：新增 `/api/v1/admin/accounts` 列表、创建、启停、角色调整和重置密码端点；`admin` 管理 `user/counselor`，`super_admin` 额外管理 `admin`，两类管理员均不能操作其他 `super_admin`。列表分页/筛选/邮箱脱敏，变更写审计且不记录密码、哈希或 token。
+- **会话与改密**：`users` 新增 `must_change_password`、`token_version`（迁移 `s3b4c5d6e7f8`）；停用、角色调整、重置密码和自助改密会递增版本并撤销 refresh session，HTTP/WS 校验版本。既有 WS 在提交后收到 4001 关闭，其他节点通过用户级 pub/sub 同步撤销，连接循环另按 30 秒间隔复核状态/版本。临时密码用户仅可访问本人 profile、自助改密和登出，前端同步强制引导并提供改密后重登失败的恢复入口；refresh 保持仅返回 access token 的既有契约。422 校验错误所有环境仅返回 `type/loc/msg`，不反射可能包含凭据的 `input/ctx`。
+- **并发保护**：账号变更在事务内锁定平台管理员集合并重读 actor/target 及请求 JWT 版本，防止锁等待期间降权或重置密码后继续操作；SQLite 使用写事务等价串行化，PostgreSQL 使用 `FOR UPDATE`。修复 ORM 新列默认值在 PostgreSQL 下生成非法 `false()` 的方言问题。
+- **实测**：账号生命周期最终 27 passed，覆盖五端点×调用角色×目标角色矩阵、分页/N+1、双冲突、敏感错误脱敏、最后管理员、锁后身份重载、独立连接外部版本/降权竞态和 WS 撤销；完整 `tests/contract/` 在临时 Redis 与独立 SQLite 库下最终 **284 passed / 0 failed**，当前应用与 OpenAPI 快照 192 paths / 147 schemas 完全一致。前端最终全量 129 files / 1572 passed / 4 skipped（`--maxWorkers=2`），typecheck、生产构建和限定 ESLint 通过。Cycle 6 后端非契约全量使用独立 SQLite 测试库串行执行：**7704 passed / 21 skipped / 0 failed / 0 error**；该数字早于 Task 19/20 的账号测试增补与重构，不含 `tests/contract/`。隔离 PostgreSQL 18 双会话验证“锁等待期间降权后拒绝”和“两个合法并发更新均成功”。真实浏览器验证创建账号、临时登录、URL 守卫、改密后重登，以及重置后旧 access 401。独立 Spec Review Cycle 5、6、8 为 PASS；Cycle 7 发现的竞态测试有效性问题已由 Task 20 修复并经独立变异验证。
+- **契约修复**：文本预测的 `risk_level=null` 已按 suspect/第三人称“未判定”语义校验，不再与其他模态一起要求 int/str；API 保留原始 null，持久化仍由 `persistent_text_risk_level()` 保守分级。账号服务锁后改为按 ID 重读并返回受管 actor/target，避免鉴权覆盖产生的 transient 用户触发 ORM 500；actor 消失返回 401，target 消失返回 404，不合并临时高权限对象。
+- **未验证/限制**：完整 Alembic 空库链仍在既有 `5f2c9d3a1b7e` 基线（初始迁移后无 `users` 表）失败，本次未重建基线；本次增量已在 SQLite 验证升级/降级，PG 并发验证使用当前 ORM 建表。完整契约目录曾有 283 passed / 1 failed（旧预测断言）及 Redis 缺失导致的超时；这些问题已修复，并由 2026-12-09 的 **284 passed** 最终运行取代，历史日志仍保留。真实 Redis 多节点故障注入未执行，跨节点即时通知失败时由最长 30 秒 WS 状态复核兜底。
+
 ### 2026-12-03 · W2-6（第一处）：打断 core.deps ↔ core.tenant_context 运行期环
 
 - **收敛**：新增中立模块 app/core/tenant_check.py（_check_role_and_tenant +

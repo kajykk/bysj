@@ -14,4 +14,6 @@ export interface UserInfo {
   role: 'user' | 'counselor' | 'admin' | 'super_admin'
   nickname?: string
   email?: string
+  /** 管理员创建/重置临时密码后为 true；改密成功由后端清除。 */
+  must_change_password?: boolean
 }

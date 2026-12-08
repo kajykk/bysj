@@ -78,6 +78,7 @@ class LoginUserBrief(UserBrief):
     """
 
     email: EmailStr | None = None
+    must_change_password: bool = False
 
 
 class RegisterResponse(BaseModel):
@@ -120,3 +121,4 @@ class ProfileResponse(BaseModel):
     email: EmailStr | None = None
     nickname: str | None = None
     role: str | None = None
+    must_change_password: bool = False

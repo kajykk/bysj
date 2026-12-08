@@ -29,6 +29,7 @@ export interface MenuSection {
 
 const adminMenus: MenuItem[] = [
   { titleKey: 'nav.admin.home', path: '/admin/dashboard', icon: 'home', tourTarget: 'admin-dashboard' },
+  { titleKey: 'nav.admin.accounts', path: '/admin/accounts', icon: 'users' },
   { titleKey: 'nav.admin.templates', path: '/admin/templates', icon: 'file-text' },
   { titleKey: 'nav.admin.settings', path: '/admin/settings', icon: 'settings' },
   { titleKey: 'nav.admin.operationLogs', path: '/admin/operation-logs', icon: 'book' },

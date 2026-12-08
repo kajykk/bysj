@@ -149,6 +149,8 @@ class AuthService:
                     User.status,
                     User.tenant_id,
                     User.email,
+                    User.token_version,
+                    User.must_change_password,
                 )
             )
             # AUDIT-2026-10-06 (P0-1): 登录必须绑定请求租户。
@@ -206,7 +208,12 @@ class AuthService:
 
         # tenant_id 进 JWT：下游 get_current_user 用它比对"token 签发时的租户"
         # 与"用户当前租户"，使跨租户迁移/改租户立即生效，不必等 token 过期。
-        claims = {"sub": str(user.id), "role": user.role, "tenant_id": user.tenant_id or DEFAULT_TENANT_ID}
+        claims = {
+            "sub": str(user.id),
+            "role": user.role,
+            "tenant_id": user.tenant_id or DEFAULT_TENANT_ID,
+            "ver": user.token_version or 0,
+        }
         access_token = create_access_token(claims)
         refresh_jti = uuid4().hex
         refresh_token = create_refresh_token(claims, jti=refresh_jti)
@@ -240,6 +247,7 @@ class AuthService:
                 "role": user.role,
                 "nickname": (profile.nickname if profile and profile.nickname else user.username),
                 "email": user.email,
+                "must_change_password": bool(user.must_change_password),
             },
         }
 
@@ -277,6 +285,13 @@ class AuthService:
         user = await self.db.get(User, user_id)
         if not user or user.status != "active":
             raise ValueError("用户不存在或已被禁用")
+        token_version = token_data.get("ver", 0)
+        if (
+            not isinstance(token_version, int)
+            or isinstance(token_version, bool)
+            or token_version != (user.token_version or 0)
+        ):
+            raise ValueError("登录状态已失效，请重新登录")
 
         # REV-2026-10-20 (S7)：暂停租户不得通过刷新续命。
         # 没有这一层，封禁后 refresh_token 仍可换出新 access token，
@@ -332,7 +347,12 @@ class AuthService:
 
         # 轮换出的新 token 同样带租户声明（取用户当前租户，而非旧 token 里的值，
         # 这样跨租户迁移在下次刷新时即生效）。
-        claims = {"sub": str(user.id), "role": user.role, "tenant_id": user.tenant_id or DEFAULT_TENANT_ID}
+        claims = {
+            "sub": str(user.id),
+            "role": user.role,
+            "tenant_id": user.tenant_id or DEFAULT_TENANT_ID,
+            "ver": user.token_version or 0,
+        }
         new_access = create_access_token(claims)
         new_refresh = create_refresh_token(claims, jti=new_jti)
         await self.db.commit()
@@ -362,8 +382,10 @@ class AuthService:
         if not password_valid:
             raise ValueError("当前密码错误")
         user.password_hash = await get_password_hash_async(payload.new_password)
-        # P1-SEC-002 修复：密码修改后撤销所有 refresh token，强制重新登录
-        await self._revoke_all_user_refresh_tokens(user_id)
+        user.must_change_password = False
+        # 自助改密同样递增版本，使其他设备上尚未进入 blocklist 的 access token 失效。
+        await self.invalidate_user_sessions(user)
+        # P1-SEC-002：所有 refresh token 已由上面的统一入口撤销。
         # SEC-FIX (P2-4): 改密后同时撤销当前 access token——原实现 access token
         # 最长 2h 内仍有效, 攻击者 (窃取 access token) 可在改密后继续访问。
         # 复用已有 jti blocklist 机制, 撤销失败仅记录告警 (Redis 故障时
@@ -379,6 +401,7 @@ class AuthService:
                     access_token_jti[:12],
                 )
         await self.db.commit()
+        await self.notify_sessions_revoked(user_id)
 
     async def request_password_reset(self, email: str) -> None:
         # PII 加密：使用 email_hash 盲索引查询（密文不可直接比较）
@@ -521,9 +544,11 @@ class AuthService:
             raise ValueError("租户已暂停，请联系平台管理员")
 
         user.password_hash = await get_password_hash_async(payload.new_password)
-        # P1-SEC-003 修复：密码重置后撤销所有 refresh token，防止旧 token 继续使用
-        await self._revoke_all_user_refresh_tokens(user_id)
+        user.must_change_password = False
+        # P1-SEC-003：密码重置后撤销所有会话，并递增版本使旧 access token 失效。
+        await self.invalidate_user_sessions(user)
         await self.db.commit()
+        await self.notify_sessions_revoked(user.id)
 
     async def _reset_password_with_code(
         self, payload: ResetPasswordRequest
@@ -602,8 +627,10 @@ class AuthService:
             raise ValueError("租户已暂停，请联系平台管理员")
 
         user.password_hash = await get_password_hash_async(payload.new_password)
-        await self._revoke_all_user_refresh_tokens(user.id)
+        user.must_change_password = False
+        await self.invalidate_user_sessions(user)
         await self.db.commit()
+        await self.notify_sessions_revoked(user.id)
 
     async def _record_reset_code_failure(
         self,
@@ -710,10 +737,29 @@ class AuthService:
         await self.db.commit()
         return {"revoked_count": revoked_count}
 
+    async def invalidate_user_sessions(self, user: User) -> int:
+        """递增 JWT 版本并撤销全部 refresh session。
+
+        用于停用、角色调整、管理员重置密码及自助改密。版本检查让尚未加入
+        jti blocklist 的 access token 也立即失效；refresh session 撤销则封住
+        长效令牌轮换旁路。调用方负责 commit，并可在同一事务写审计。
+        """
+        user.token_version = (user.token_version or 0) + 1
+        return await self._revoke_all_user_refresh_tokens(user.id)
+
+    @staticmethod
+    async def notify_sessions_revoked(user_id: int) -> None:
+        """提交后关闭既有 WebSocket；通知失败不影响数据库撤销结果。"""
+        try:
+            from app.core.ws import ws_manager
+
+            await ws_manager.revoke_user_connections(user_id)
+        except Exception:
+            logger.warning("Failed to publish WebSocket session revocation user_id=%s", user_id, exc_info=True)
+
     async def _revoke_all_user_refresh_tokens(self, user_id: int) -> int:
         """撤销指定用户所有未过期的 refresh token 会话。
 
-        用于密码变更/重置后强制所有设备重新登录，防止旧 token 继续使用。
         注意：调用方负责 commit。
         """
         stmt = select(RefreshTokenSession).where(
@@ -746,6 +792,7 @@ class AuthService:
             "role": user.role,
             "nickname": profile.nickname if profile and profile.nickname else user.username,
             "email": user.email,
+            "must_change_password": bool(user.must_change_password),
         }
 
     async def update_profile(self, user_id: int, payload: UpdateProfileRequest) -> dict:
@@ -798,4 +845,5 @@ class AuthService:
             "role": user.role,
             "nickname": profile.nickname if profile else payload.nickname,
             "email": user.email,
+            "must_change_password": bool(user.must_change_password),
         }

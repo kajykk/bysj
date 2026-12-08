@@ -341,6 +341,10 @@ const handleLogin = async () => {
     successMessage: t('auth.loginSuccess'),
     errorMessage: t('auth.loginFailed'),
     onSuccess: async (data) => {
+      if (data.user.must_change_password) {
+        await router.replace('/change-password')
+        return
+      }
       // R-002 修复：优先恢复 redirect 指定的原始 URL，使用 replace 避免登录页留在历史记录。
       await router.replace(resolveRedirectTarget(data.user.role))
     }

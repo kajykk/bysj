@@ -6,7 +6,7 @@ import router from './router'
 import i18n from './i18n'
 import { applyCspMetaTag } from './csp'
 import { useAuthStore } from './stores/auth'
-import { setRedirectToLogin } from './api/request'
+import { setPasswordChangeRequiredHandler, setRedirectToLogin } from './api/request'
 import { registerServiceWorker } from './utils/serviceWorker'
 
 // WF-1 性能优化：Sentry 延迟初始化，移除首屏关键渲染路径
@@ -41,6 +41,13 @@ auth.restore()
 setRedirectToLogin(() => {
   const { pathname, search, hash } = window.location
   router.replace({ path: '/login', query: { redirect: pathname + search + hash } })
+})
+setPasswordChangeRequiredHandler(() => {
+  const authStore = useAuthStore(pinia)
+  authStore.setMustChangePassword(true)
+  if (router.currentRoute.value.path !== '/change-password') {
+    router.replace('/change-password')
+  }
 })
 
 // 初始化 Sentry 监控（延迟到 mount 之后异步执行，避免阻塞首屏渲染）

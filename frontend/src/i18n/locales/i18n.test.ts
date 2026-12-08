@@ -261,7 +261,7 @@ describe('i18n 语言包完整性测试（T-306）', () => {
         'common', 'nav', 'layout', 'role', 'user', 'theme', 'language', 'monitoring',
         'observability', 'report', 'reports', 'canary', 'taskProgress', 'error', 'crisis',
         'riskFormatter', 'errorPolicy', 'router', 'userSettings', 'passwordValidation',
-        'adminSettings', 'adminSilences', 'adminCrisisEvents', 'userModelTraining', 'auth',
+        'adminSettings', 'adminAccounts', 'adminSilences', 'adminCrisisEvents', 'userModelTraining', 'auth',
         'warning', 'counselorWarnings', 'adminAlerts', 'adminDashboard', 'adminOperationLogs',
         'adminTemplates', 'onboarding', 'counselorDashboard', 'counselorReviews',
         'counselorSettings', 'counselorUsers', 'counselorUserDetail', 'userDashboard',

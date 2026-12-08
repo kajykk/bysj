@@ -7,10 +7,12 @@
   S  自报失败   —— 失败的是 metrics/sentry/otel/gauge 上报本身（第五批裁定）
   D  脏数据探测 —— JSONDecodeError/UnicodeDecodeError/InvalidTag/InvalidToken/
                    ValueError/TypeError 单条解析跳过（数据本来就是坏的）
-  C  清理路径   —— aclose/close/stop/cancel 失败（资源清理，不影响业务语义）
+  C  清理路径   —— aclose/close/stop/cancel 失败（资源清理，不影响业务语义），
+                   以及正常 WebSocket 断线后的幂等注销
   H  检查型     —— health check 返回 False（不健康**就是**返回值，信号即数据）
   F  保守方向   —— 宁可少清理/不发（AUDIT-P0-3 同型：安全侧 fail-safe）
-  R  自恢复     —— handler 内 sleep+continue/restart（瞬时降级，会自愈）
+  R  自恢复     —— handler 内 sleep+continue/restart（瞬时降级，会自愈），
+                   以及 WebSocket 接收超时后 continue 驱动下一轮状态复核
   M  已有专用计数器 —— 同函数/邻近已有专用 metric（warning_notify_failed_total /
                    model_fallback_count），不重复接通用计数器
   G  fail-closed 安全 —— 认证/授权/校验路径返回 None/False 拒绝（安全方向，
@@ -96,6 +98,12 @@ def classify(rec: dict, body_src: str, func_src: str) -> str:
     # 第十一轮直调风格：handler 内 silent_degradation_total.inc(location=...)
     if "silent_degradation_total" in body_src and ".inc(" in body_src:
         return "W"
+    # 正常断线和接收超时不是认证失败；必须先于下面的函数级 decode_token
+    # 启发式判定，避免同一 WS 函数内的所有 handler 都被粗判为 G。
+    if types == {"WebSocketDisconnect"}:
+        return "C"
+    if types <= {"TimeoutError", "asyncio.TimeoutError"} and "continue" in body_src:
+        return "R"
     if types & PROBE_TYPES:
         return "P"
     if rec["file"] in SELF_REPORT_FILES:

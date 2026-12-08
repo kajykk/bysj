@@ -410,7 +410,7 @@ class TestP235SilentDegradationRatchet:
             counts[bucket] = counts.get(bucket, 0) + 1
 
         expected = {
-            "W": 111,  # 已接线（含第十一轮直调风格 2 处 + 第十二轮第五/六批 10 + 第十三轮前二十三批净 70：
+            "W": 112,  # 已接线（含第十一轮直调风格 2 处 + 第十二轮第五/六批 10 + 第十三轮前二十三批净 70：
                        # 第十九批纯裁定 +0，第二十批 alerts history detail 解析失败 +1，
                        # 第二十四批 ws 订阅循环崩溃重启窗口丢消息 +1，
                        # 第三十二批 metrics_helpers `_load_json` 产物损坏读不出 +1，
@@ -432,6 +432,9 @@ class TestP235SilentDegradationRatchet:
             # 2026-11-03 来访者预警邮件（warning_email）3 处接线：收件人解析失败、
             # 投递失败、事件 payload 异常均记 services.warning_email.* 降级计数
             # ⇒ W 108→111。
+            # 2026-12 账号会话撤销：WS 定期账号状态复核的 DB 查询失败接入
+            # core.ws.auth_recheck_db_failed，W 111→112；不改变数据库撤销结果，
+            # 下一周期继续复核。
             # REV-2026-10-20：S2/S5/S6 修复新增 6 处降级接线（review 关键词容错解析、
             # PDF CJK 字体注册失败、预警提交失败、干预生成失败 ×3 调用链），
             # W 103→109、总数 334→340。
@@ -442,10 +445,11 @@ class TestP235SilentDegradationRatchet:
                        # 第三十六批 log_sanitizer 脱敏失败实测可达（exc_info=实例）
                        # ⇒ 35→34）
             "D": 23,   # 脏数据探测（2026-11：+1 条未接线 handler，见上方 W 注释）
-            "C": 7,    # 清理路径
+            "C": 8,    # 清理路径（2026-12：正常 WS 断线由 G 粗判改归 C，+1）
             "H": 6,    # 检查型
             "K": 11,   # 任务取消
-            "R": 3,    # 自恢复（第二十四批把 ws pubsub 循环崩溃从 R 改判接线：见下）
+            "R": 4,    # 自恢复（第二十四批把 ws pubsub 循环崩溃从 R 改判接线：见下；
+                       # 2026-12 WS 接收超时后 continue 驱动下一轮复核，+1）
             "M": 7,    # 已有专用计数器（2026-11-03：scheduler_support._notify_warning 邮件
                        # 通道异常与 WebSocket 共用 warning_notify_failed_total 口径
                        # ⇒ M 6→7）
@@ -454,10 +458,12 @@ class TestP235SilentDegradationRatchet:
                        # 上传）而非 fail-closed 拒绝，故改判接线 ⇒ G 8→7。
                        # ROUND_18 M2：core/ws.py `websocket_endpoint` 撤销检查
                        # 基础设施不可用 ⇒ 关闭码 4503 拒绝建连（fail-closed 拒绝，
-                       # 非降级）⇒ G 7→8，总数 340→341）
+                       # 非降级）⇒ G 7→8，总数 340→341。
+                       # 2026-12 账号会话撤销：正常断线/接收超时先用窄规则
+                       # 分别归 C/R，定期 DB 复核失败已接 W；G 仍为 8。）
             "V": 2,    # 显式失败上报
             "F": 2,    # 保守 fail-safe（宁可少清理/不发）
-            "X": 119,  # 真降级留档（ROUND_35 +1，见本注释末段；第十九批纯裁定不变；第二十批 1 处实记录 X→W：
+            "X": 122,  # 真降级留档（ROUND_35 +1，见本注释末段；第十九批纯裁定不变；第二十批 1 处实记录 X→W：
                        # 告警 history detail JSON 解析失败 → 空壳 item 照常入列表；
                        # 故 X 120→119、W 95→96；总数 334 不变。
                        # 第二十三批纯裁定不变；第二十四批接线的 ws pubsub 循环
@@ -490,6 +496,11 @@ class TestP235SilentDegradationRatchet:
                        # 分类器 C 桶只认 aclose/close/stop/cancel，且只检查 handler
                        # 体内文本（此处仅 pass），故如实判 X；不改动分类器以免牵动
                        # 331 条历史裁定。真降级候选 331→332、X 118→119、W 111 不变。
+                       # 2026-12 账号会话撤销新增 3 条 X：撤销通知发送失败、
+                       # 撤销关闭失败（均继续幂等 disconnect），以及提交后
+                       # revoke_user_connections 整体通知失败（DB 撤销已提交，
+                       # 跨节点即时通知可能缺失，30 秒状态复核兜底）。X 119→122，
+                       # 候选总数 348→354；逐条位置与风险见审计附录。
         }
         assert counts == expected, (
             "#35 候选裁定桶计数发生变化，必须重跑 tests/tools/scan_p2_35_batch6.py "

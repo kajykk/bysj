@@ -38,6 +38,7 @@ const COUNSELOR_PATHS = [
 
 const ADMIN_PATHS = [
   '/admin/dashboard',
+  '/admin/accounts',
   '/admin/templates',
   '/admin/settings',
   '/admin/operation-logs',

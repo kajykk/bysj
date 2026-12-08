@@ -18,6 +18,7 @@ from app.core.contracts import (
     USER_STATUS_ACTIVE,
 )
 from app.core.database import get_db
+from app.core.exceptions import ServiceError
 from app.core.security import decode_token
 
 # W2-6 循环收敛：tenant_context 反向校验逻辑下沉 tenant_check（中立模块），
@@ -131,6 +132,18 @@ async def get_current_user(
     if not user.role:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户角色缺失")
 
+    # 账号安全版本：管理员停用/改角色/重置密码及自助改密后递增。
+    # 历史 token 没有 ver 声明时按 0 处理，兼容存量 access token；
+    # 一旦用户版本递增，所有旧 token（包括未显式带 ver 的）立即失效。
+    token_version = payload.get("ver", 0)
+    if not isinstance(token_version, int) or isinstance(token_version, bool):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token版本无效")
+    current_version = getattr(user, "token_version", 0)
+    if not isinstance(current_version, int) or isinstance(current_version, bool):
+        current_version = 0
+    if token_version != current_version:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="登录状态已失效，请重新登录")
+
     # AUDIT-2026-10-06 (P0-1): token 租户声明与用户当前租户比对。
     # 场景：用户被迁到租户 B 后，手上租户 A 的旧 token（最长 2h）仍能通过校验。
     # 缺了这层，"改租户/跨租户迁移" 要等 token 自然过期才生效。
@@ -174,6 +187,23 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="租户已暂停，请联系平台管理员",
         )
+
+    if getattr(user, "must_change_password", False) is True:
+        # 强制改密只放行恢复账户所必需的三个操作。刷新端点不经过本依赖，
+        # 因此 access 过期后仍可刷新；刷新后的新 access 继续受此限制。
+        path = request.url.path.rstrip("/") or "/"
+        allowed = (
+            (request.method == "GET" and path == "/api/v1/auth/profile")
+            or (request.method == "PUT" and path == "/api/v1/auth/change-password")
+            or (request.method == "POST" and path == "/api/v1/auth/logout")
+        )
+        if not allowed:
+            raise ServiceError(
+                "首次登录或密码已重置，请先修改密码",
+                code="PASSWORD_CHANGE_REQUIRED",
+                status_code=status.HTTP_403_FORBIDDEN,
+                tenant_id=effective_tenant_id,
+            )
 
     return user
 

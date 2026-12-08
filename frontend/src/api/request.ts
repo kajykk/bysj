@@ -95,12 +95,12 @@ export async function refreshAccessToken(): Promise<string | null> {
       withCredentials: true, // 确保发送 HttpOnly Cookie
     } as InternalAxiosRequestConfig & { _retry?: boolean })
     const newToken = data?.data?.access_token
-    const newUser = data?.data?.user
     if (!newToken) return null
 
-    // refresh_token 由后端通过 Set-Cookie 响应头更新，前端无需存储
-    setStoredAuth({ token: newToken, user: newUser })
-    broadcastAuthSync({ token: newToken, user: newUser })
+    // refresh_token 由后端通过 Set-Cookie 响应头更新，前端无需存储。
+    // refresh 响应保持既有最小契约；本人资料由 auth store 的 syncProfile 同步。
+    setStoredAuth({ token: newToken })
+    broadcastAuthSync({ token: newToken })
     return newToken
   } catch (error) {
     // P2-C 修复：记录 token 刷新失败原因，便于排查网络/服务异常（不改变返回 null 的行为）
@@ -134,10 +134,16 @@ let isUnauthorizedRedirecting = false
 // （madge 报告 22 条相关循环）。改由 main.ts 在启动时注入回调，request.ts 不再静态或动态依赖 @/router，
 // 所有以 request.ts -> router 为枢纽的循环均被打破。
 type RedirectHandler = () => void
+type PasswordChangeRequiredHandler = () => void
 let redirectHandler: RedirectHandler | null = null
+let passwordChangeRequiredHandler: PasswordChangeRequiredHandler | null = null
 
 export function setRedirectToLogin(handler: RedirectHandler | null): void {
   redirectHandler = handler
+}
+
+export function setPasswordChangeRequiredHandler(handler: PasswordChangeRequiredHandler | null): void {
+  passwordChangeRequiredHandler = handler
 }
 
 // M-FE-4 修复：导出复位函数，供 router.afterEach 在导航完成后复位标志，
@@ -177,6 +183,14 @@ request.interceptors.response.use(
     // 这样下方状态码特定提示（'无权限执行该操作' 等）才能通过 `detail || '...'` 生效。
     // 原实现传 '请求失败' 作为 fallback，detail 永远非空，状态码特定提示变为死代码。
     const { status, detail } = normalizeHttpErrorInfo(error, '')
+    const errorCode = (error as AxiosError<{ error?: { code?: string } }> | null)?.response?.data?.error?.code
+    if (status === 403 && errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+      // 不改 token、不清登录态：用户仍需用当前会话访问改密接口。
+      if (window.location.pathname !== '/change-password') {
+        passwordChangeRequiredHandler?.()
+      }
+      return Promise.reject(error)
+    }
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
     // SEC-FIX (H2): 认证类端点的 401 是业务错误（如密码错误），

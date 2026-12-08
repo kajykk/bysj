@@ -249,7 +249,26 @@ class TestPredictionResponseSchema:
 
                 # Optional fields
                 if "risk_level" in data:
-                    assert isinstance(data["risk_level"], (int, str))
+                    risk_level = data["risk_level"]
+                    if risk_level is None:
+                        # 只有文本三态门控允许“未判定”，不能把 null 当成 0 级。
+                        # 其他预测模态仍必须给出整数或字符串等级。
+                        assert endpoint == "/api/v1/model/predict/text", endpoint
+                        third_person_only = bool(
+                            data.get("third_person_matches")
+                        ) and not data.get("crisis_detected")
+                        if third_person_only:
+                            # 第三人称转述只记录、不升级；若另有融合层复核原因，
+                            # 仍允许 requires_human_review=True。
+                            assert isinstance(data["third_person_matches"], list)
+                        else:
+                            assert data.get("text_decision_state") == "suspect"
+                            assert data.get("requires_human_review") is True
+                            review_reasons = data.get("review_reasons")
+                            assert isinstance(review_reasons, list)
+                            assert "text_suspect_probability" in review_reasons
+                    else:
+                        assert isinstance(risk_level, (int, str))
                 if "confidence" in data:
                     assert isinstance(data["confidence"], (int, float))
                 if "fallback_used" in data:
