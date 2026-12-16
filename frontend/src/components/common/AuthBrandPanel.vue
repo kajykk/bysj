@@ -41,7 +41,7 @@
         </svg>
         <span class="auth-brand__logo-text">{{ t('layout.appTitle', 'Mindwatch') }}</span>
       </div>
-      <span class="auth-brand__version">v3.2</span>
+      <span class="auth-brand__version">v{{ appVersion }}</span>
     </header>
 
     <div class="auth-brand__body">
@@ -96,6 +96,7 @@ export interface BrandSignal {
 }
 
 const { t } = useI18n()
+const appVersion = __APP_VERSION__
 
 withDefaults(
   defineProps<{

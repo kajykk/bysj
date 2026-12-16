@@ -10,6 +10,11 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.exceptions import ServiceError
+from app.core.login_guard import (
+    clear_login_failures,
+    is_login_locked,
+    record_login_failure,
+)
 from app.core.openapi_responses import COMMON_ERROR_RESPONSES
 from app.core.pii_crypto import mask_pii
 from app.core.rate_limit import get_real_client_ip, limiter
@@ -160,9 +165,24 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     service = AuthService(db)
+    effective_tenant_id = get_request_tenant_id(request)
+    # S5：账号级失败限速（与 slowapi 的 IP 级限流互补，防校园 NAT 误伤与分布式撞库）
+    if await is_login_locked(effective_tenant_id, payload.username):
+        logger.warning(
+            "auth.login.locked username=%s tenant=%s ip=%s",
+            mask_pii(payload.username, keep_first=2),
+            effective_tenant_id,
+            get_real_client_ip(request),
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="登录失败次数过多，请稍后再试",
+            headers={"Retry-After": str(settings.login_failure_window_seconds)},
+        )
     try:
         # AUDIT-2026-10-06 (P0-1): 登录绑定请求租户，杜绝跨租户登录
-        data = await service.login(payload, tenant_id=get_request_tenant_id(request))
+        data = await service.login(payload, tenant_id=effective_tenant_id)
+        await clear_login_failures(effective_tenant_id, payload.username)
         user_info = data.get("user") or {}
         # P2-B 修复：复用 mask_pii 进行 username 脱敏，避免重复逻辑
         _masked_user = mask_pii(payload.username, keep_first=2)
@@ -194,6 +214,8 @@ async def login(
             }
         )
     except ValueError as exc:
+        # S5：记录账号级失败次数（不区分用户不存在/密码错误，避免用户枚举差异）
+        await record_login_failure(effective_tenant_id, payload.username)
         # P1-SEC-018 修复：对 username 做脱敏处理，避免 PII 泄露到日志
         # P2-B 修复：复用 mask_pii 进行 username 脱敏，避免重复逻辑
         _masked_user = mask_pii(payload.username, keep_first=2)

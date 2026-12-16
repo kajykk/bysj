@@ -12,6 +12,9 @@ interface ImportMeta {
   readonly env: ImportMetaEnv
 }
 
+/** 由 vite.config.ts 从 package.json 注入的版本号（L2 SSOT）。 */
+declare const __APP_VERSION__: string
+
 declare interface LayoutShift extends PerformanceEntry {
   value: number
   hadRecentInput: boolean

@@ -4,7 +4,6 @@ import hashlib
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,9 +46,94 @@ class CanaryManager:
     DEFAULT_TRAFFIC_PERCENTAGES = [1, 5, 25, 50, 100]
 
     def __init__(self) -> None:
-        self._cache: dict[str, Any] = {}
+        # S4 性能：route_prefix -> (写入时间, 活跃金丝雀或 None)。
+        # 原实现声明了 _cache/_cache_timestamp/_cache_ttl 却从未读写，
+        # 导致每次 predict_fusion 都要开 session 查一次 canary_records。
+        self._cache: dict[str, tuple[datetime, CanaryRecord | None]] = {}
         self._cache_timestamp: datetime | None = None
         self._cache_ttl = timedelta(seconds=10)
+
+    @staticmethod
+    def _cache_key(route_prefix: str | None) -> str:
+        return route_prefix if route_prefix is not None else "__global__"
+
+    def invalidate_cache(self) -> None:
+        """S4 性能：金丝雀配置发生变更后清空本地读缓存。
+
+        任一生命周期写操作（启动/调流量/暂停/恢复/回滚/完成）都必须调用；
+        跨进程变更由 10s TTL 兜底。
+        """
+        self._cache.clear()
+        self._cache_timestamp = datetime.now(timezone.utc)
+
+    def _read_cache(
+        self, route_prefix: str | None
+    ) -> tuple[bool, CanaryRecord | None]:
+        entry = self._cache.get(self._cache_key(route_prefix))
+        if entry is None:
+            return False, None
+        cached_at, record = entry
+        if datetime.now(timezone.utc) - cached_at > self._cache_ttl:
+            self._cache.pop(self._cache_key(route_prefix), None)
+            return False, None
+        return True, record
+
+    def _write_cache(
+        self, route_prefix: str | None, record: CanaryRecord | None
+    ) -> None:
+        self._cache[self._cache_key(route_prefix)] = (
+            datetime.now(timezone.utc),
+            record,
+        )
+
+    def _decision_for(
+        self, canary: CanaryRecord | None, user_id: int | str, stable_version: str
+    ) -> TrafficDecision:
+        if not canary:
+            return TrafficDecision(
+                use_canary=False,
+                canary_version=None,
+                stable_version=stable_version,
+                reason="no_active_canary",
+            )
+
+        if canary.status != CanaryStatus.RUNNING:
+            return TrafficDecision(
+                use_canary=False,
+                canary_version=canary.version,
+                stable_version=stable_version,
+                reason=f"canary_status_{canary.status}",
+            )
+
+        is_canary = self.is_canary_user(user_id, canary.traffic_percent)
+
+        if is_canary:
+            return TrafficDecision(
+                use_canary=True,
+                canary_version=canary.version,
+                stable_version=stable_version,
+                reason=f"canary_traffic_{canary.traffic_percent}%",
+            )
+
+        return TrafficDecision(
+            use_canary=False,
+            canary_version=canary.version,
+            stable_version=stable_version,
+            reason="stable_traffic",
+        )
+
+    def try_get_cached_decision(
+        self, user_id: int | str, stable_version: str, route_prefix: str | None = None
+    ) -> tuple[bool, TrafficDecision | None]:
+        """S4 性能：缓存命中时直接给出路由决策，调用方可跳过 DB session 创建。
+
+        Returns:
+            (hit, decision)；hit=False 表示需要回源查询数据库。
+        """
+        hit, canary = self._read_cache(route_prefix)
+        if not hit:
+            return False, None
+        return True, self._decision_for(canary, user_id, stable_version)
 
     def _hash_user_id(self, user_id: int | str) -> int:
         """Compute stable hash for user_id.
@@ -94,6 +178,11 @@ class CanaryManager:
         Returns:
             Active canary record or None.
         """
+        # S4 性能：10s 进程内读缓存（写路径全部主动失效），热路径不再每次查库。
+        hit, cached = self._read_cache(route_prefix)
+        if hit:
+            return cached
+
         if route_prefix is None:
             # 全局查询: 仅匹配 route_prefix IS NULL (向后兼容)
             # P0 修复: 补 .limit(1) + started_at.desc(), id.desc() 确定性排序。
@@ -108,7 +197,9 @@ class CanaryManager:
                 .order_by(CanaryRecord.started_at.desc(), CanaryRecord.id.desc())
                 .limit(1)
             )
-            return result.scalars().first()
+            canary = result.scalars().first()
+            self._write_cache(route_prefix, canary)
+            return canary
 
         # STAB-P2-006: 特定路由查询 - 优先匹配 route_prefix, 回退到全局
         # 1. 先查找 route_prefix 精确匹配的活跃金丝雀 (同 P0: limit(1) + 确定性排序)
@@ -123,6 +214,7 @@ class CanaryManager:
         )
         canary = result.scalars().first()
         if canary is not None:
+            self._write_cache(route_prefix, canary)
             return canary
 
         # 2. 回退到全局金丝雀 (route_prefix IS NULL)
@@ -135,7 +227,9 @@ class CanaryManager:
             .order_by(CanaryRecord.started_at.desc(), CanaryRecord.id.desc())
             .limit(1)
         )
-        return result.scalars().first()
+        canary = result.scalars().first()
+        self._write_cache(route_prefix, canary)
+        return canary
 
     async def decide_version(
         self,
@@ -160,39 +254,7 @@ class CanaryManager:
             TrafficDecision with routing information.
         """
         canary = await self.get_active_canary(db_session, route_prefix)
-
-        if not canary:
-            return TrafficDecision(
-                use_canary=False,
-                canary_version=None,
-                stable_version=stable_version,
-                reason="no_active_canary",
-            )
-
-        if canary.status != CanaryStatus.RUNNING:
-            return TrafficDecision(
-                use_canary=False,
-                canary_version=canary.version,
-                stable_version=stable_version,
-                reason=f"canary_status_{canary.status}",
-            )
-
-        is_canary = self.is_canary_user(user_id, canary.traffic_percent)
-
-        if is_canary:
-            return TrafficDecision(
-                use_canary=True,
-                canary_version=canary.version,
-                stable_version=stable_version,
-                reason=f"canary_traffic_{canary.traffic_percent}%",
-            )
-
-        return TrafficDecision(
-            use_canary=False,
-            canary_version=canary.version,
-            stable_version=stable_version,
-            reason="stable_traffic",
-        )
+        return self._decision_for(canary, user_id, stable_version)
 
     async def _lock_route_prefix(
         self, db_session: AsyncSession, route_prefix: str | None
@@ -331,6 +393,7 @@ class CanaryManager:
         logger.info(
             "Canary started: version=%s, traffic=%d%%", version, traffic_percent
         )
+        self.invalidate_cache()
         return canary
 
     async def update_traffic_percent(
@@ -374,6 +437,7 @@ class CanaryManager:
             old_percent,
             new_percent,
         )
+        self.invalidate_cache()
         return canary
 
     async def pause_canary(
@@ -397,6 +461,7 @@ class CanaryManager:
         await db_session.refresh(canary)
 
         logger.info("Canary %d paused", canary_id)
+        self.invalidate_cache()
         return canary
 
     async def resume_canary(
@@ -420,6 +485,7 @@ class CanaryManager:
         await db_session.refresh(canary)
 
         logger.info("Canary %d resumed", canary_id)
+        self.invalidate_cache()
         return canary
 
     async def rollback_canary(
@@ -470,6 +536,7 @@ class CanaryManager:
         )
 
         logger.info("Canary %d rolled back: %s", canary_id, reason)
+        self.invalidate_cache()
         return canary
 
     async def complete_canary(
@@ -495,6 +562,7 @@ class CanaryManager:
         await db_session.refresh(canary)
 
         logger.info("Canary %d completed successfully", canary_id)
+        self.invalidate_cache()
         return canary
 
     async def check_auto_rollback(

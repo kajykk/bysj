@@ -390,3 +390,7 @@ trivy_scan_*.txt
 # backend/ 根目录的实验目录与评估产物已移入 backend/_experiments/；
 # 该目录不参与运行时、构建与 CI，整体忽略，避免污染 git 工作区与交付包。
 backend/_experiments/
+
+# ── 过期依赖审计产物（2026-12 清理：报告带时间戳才有意义，不入库）──
+backend/pip_audit_report.json
+backend/pip_audit_dev_report.json

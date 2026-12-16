@@ -16,6 +16,7 @@ from app.core.contracts import (
 )
 from app.core.pii_crypto import EncryptedString
 from app.models.base import Base
+from app.models.tenant import Tenant
 
 if TYPE_CHECKING:
     # Forward reference for SQLAlchemy relationship string "ReviewTask"
@@ -82,6 +83,14 @@ class User(Base):
         foreign_keys="ReviewTask.user_id",
         back_populates="user",
         cascade="all, delete-orphan",
+    )
+    # S4 性能：读取 User 时 joined 加载 Tenant，使认证热路径里
+    # is_tenant_suspended(db, tenant_id) 的 db.get(Tenant) 命中 identity map，
+    # 每个已认证请求少一次 SELECT tenants。viewonly 避免经关系写租户。
+    tenant: Mapped["Tenant | None"] = relationship(
+        Tenant,
+        lazy="joined",
+        viewonly=True,
     )
 
 

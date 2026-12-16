@@ -1,4 +1,5 @@
 import importlib.util
+import ipaddress
 import logging
 import os
 import re
@@ -469,6 +470,25 @@ class Settings(BaseSettings):
         if not self.jwt_audience.strip():
             problems.append("JWT_AUDIENCE 未配置")
 
+        # S5：反向代理拓扑必须显式声明并配置受信代理网段，否则后端取到的客户端 IP
+        # 恒为代理 IP（全站共享限流桶 + 审计 IP 失真）。BEHIND_REVERSE_PROXY 默认
+        # False，不影响直连部署与既有单测；compose 默认拓扑已显式置 true。
+        trusted_entries = [
+            entry.strip()
+            for entry in self.trusted_proxies.split(",")
+            if entry.strip()
+        ]
+        if self.behind_reverse_proxy and not trusted_entries:
+            problems.append(
+                "BEHIND_REVERSE_PROXY=true 时必须配置 TRUSTED_PROXIES（支持 CIDR，"
+                "例如 172.16.0.0/12）"
+            )
+        for entry in trusted_entries:
+            try:
+                ipaddress.ip_network(entry, strict=False)
+            except ValueError:
+                problems.append(f"TRUSTED_PROXIES 含非法条目: {entry}")
+
         if not problems:
             return
         message = "部署配置校验失败: " + "; ".join(problems)
@@ -540,6 +560,16 @@ class Settings(BaseSettings):
     password_reset_token_expire_minutes: int = 30
     # 六位邮箱验证码有效期；验证码仅存 HMAC 摘要，过期即失效
     password_reset_code_expire_minutes: int = 10
+
+    # S5：账号级登录失败限速（与 slowapi 的 IP 级限流互补）。
+    # 生产/对外环境：窗口内失败达到 login_max_failures 后返回 429；
+    # 本地开发/测试白名单环境自动放宽到 >=100，避免测试与 E2E 被误锁。
+    login_max_failures: int = 10
+    login_failure_window_seconds: int = 900
+
+    # S5b：私有媒体短时签名 URL 有效期（秒）。
+    # media_signing 会收敛到 30-3600 秒；签名 URL 仅供浏览器原生标签短期访问。
+    media_url_ttl_seconds: int = 300
 
     # SEC-P1-002 修复：生产环境 (app_env=production) 必须配置 https:// 前缀
     # 默认值仅用于本地开发, 启动时由 apply_env_defaults 校验
@@ -641,9 +671,11 @@ class Settings(BaseSettings):
 
     cors_allowed_origins: str = ""
 
-    # P0-S2 修复：受信反向代理 IP 列表（逗号分隔），仅这些 IP 的 X-Forwarded-For 头会被信任
-    # 生产环境应配置为 nginx/ALB 的 IP，防止客户端伪造 X-Forwarded-For 绕过限流
+    # P0-S2 修复：受信反向代理 IP / CIDR 列表（逗号分隔），仅这些来源的
+    # X-Forwarded-For 头会被信任。生产环境应配置为 nginx/ALB 所在私网网段。
     trusted_proxies: str = ""
+    # S5：显式声明位于反向代理之后；为 true 时生产启动强制校验 trusted_proxies 非空且合法
+    behind_reverse_proxy: bool = False
 
     # PII 加密密钥 (v1.27): 用于敏感字段 (email/phone/emergency_contact) 加密
     pii_encryption_key: str = ""

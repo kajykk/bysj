@@ -125,7 +125,7 @@
       v-if="!layout.sidebarCollapsed"
       class="version-info"
     >
-      v3.2.0
+      v{{ appVersion }}
     </div>
   </el-aside>
 
@@ -151,6 +151,7 @@ defineProps<{
 
 const { t } = useI18n()
 const layout = useLayoutStore()
+const appVersion = __APP_VERSION__
 
 const asideWidth = computed(() => layout.sidebarCollapsed ? '64px' : '220px')
 </script>

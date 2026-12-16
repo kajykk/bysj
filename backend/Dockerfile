@@ -68,17 +68,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /build
 
 # Copy requirement manifests first to leverage layer caching
-# ── 依赖版本单一事实源（SEC-P2-005 延伸）───────────────────────────────────
-# 三处版本声明的权威顺序：
-#   ① backend/requirements.lock — uv pip-compile 全量传递锁定，最高权威
-#                                 （文件存在且完整时，构建一律以它为准）
+# ── 依赖版本单一事实源（SEC-P2-005 延伸；2026-12 S1 收敛）──────────────────
+# 权威顺序：
+#   ① backend/requirements.lock — uv pip-compile 全量传递锁定，唯一权威版本源
 #   ② backend/requirements.txt  — 顶层依赖声明，是 lock 的生成输入与升级入口
-#   ③ 本 Dockerfile 内联清单    — 仅当 lock 缺失/不完整时的应急兜底，
-#                                 平时不作为版本来源
 # 说明：lock 为全量传递锁定且包含 tensorflow/torch 等重型 ML 依赖；本镜像按设计
-# 排除重型 ML 依赖（体积考虑，模型层懒加载可回退），因此不整体安装 lock，而是按
-# 下方顶层运行时子集从 lock 提取精确锁定版本；任一顶层包未命中 lock 即视为
-# “lock 不完整”，整体回退到内联清单（与历史行为一致，保证构建确定性）。
+# 排除重型 ML 依赖（体积考虑，模型层懒加载可回退），因此按下方运行时子集从 lock
+# 提取精确锁定版本。任一子集包在 lock 中缺失 → 构建直接失败，不再回退到 Dockerfile
+# 内联 pin 清单（该清单曾与 lock 漂移，例如 fastapi 0.136.1 vs lock 0.142.2）。
 #
 # SEC-B (2026-09-15) 例外: jieba 不属于重型 ML 依赖, 却是 app/core/text_tokenizer.py
 # 的**运行期硬依赖**（双语 TF-IDF 的 pickle by-reference tokenizer, 见该模块
@@ -90,7 +87,6 @@ COPY requirements.txt requirements.lock ./
 
 RUN set -eux; \
     : > /tmp/pins.txt; \
-    lock_incomplete=0; \
     for spec in \
         fastapi: uvicorn:[standard] sqlalchemy:[asyncio] asyncpg: \
         psycopg2-binary: aiosqlite: alembic: pydantic:[email] \
@@ -101,50 +97,14 @@ RUN set -eux; \
         jieba: email-validator: httptools: websockets:; do \
         pkg="${spec%%:*}"; extra="${spec#*:}"; \
         pin="$(grep -im1 "^${pkg}==" requirements.lock || true)"; \
-        if [ -n "${pin}" ]; then \
-            echo "${pkg}${extra}==${pin##*==}" >> /tmp/pins.txt; \
-        else \
-            echo "WARN: '${pkg}' not found in requirements.lock" >&2; \
-            lock_incomplete=1; \
+        if [ -z "${pin}" ]; then \
+            echo "ERROR: '${pkg}' not found in requirements.lock (lock 不完整，拒绝构建)" >&2; \
+            exit 1; \
         fi; \
+        echo "${pkg}${extra}==${pin##*==}" >> /tmp/pins.txt; \
     done; \
-    if [ "${lock_incomplete}" -eq 0 ]; then \
-        echo ">>> [deps] installing from requirements.lock (authoritative)"; \
-        pip install --no-cache-dir -r /tmp/pins.txt; \
-    else \
-        echo ">>> [deps] requirements.lock missing/incomplete -> inline fallback"; \
-        pip install --no-cache-dir \
-            fastapi==0.136.1 \
-            "uvicorn[standard]==0.46.0" \
-            "sqlalchemy[asyncio]==2.0.49" \
-            asyncpg==0.31.0 \
-            "psycopg2-binary==2.9.11" \
-            aiosqlite==0.19.0 \
-            alembic==1.18.4 \
-            "pydantic[email]==2.13.3" \
-            pydantic-settings==2.15.0 \
-            "PyJWT[crypto]==2.13.0" \
-            "bcrypt==4.0.1" \
-            python-multipart==0.0.32 \
-            redis==7.4.0 \
-            requests==2.34.2 \
-            celery==5.6.3 \
-            "scikit-learn==1.8.0" \
-            scipy==1.16.2 \
-            joblib==1.5.3 \
-            "numpy==1.26.4" \
-            "pandas==2.1.4" \
-            openpyxl==3.1.5 \
-            reportlab==4.4.10 \
-            python-dotenv==1.2.2 \
-            slowapi==0.1.9 \
-            python-magic==0.4.27 \
-            "sentry-sdk[fastapi]==2.58.0" \
-            jieba==0.42.1 \
-            email-validator==2.3.0 \
-            httptools==0.8.0 \
-            websockets==17.2; \
-    fi
+    echo ">>> [deps] installing runtime pins extracted from requirements.lock (authoritative)"; \
+    pip install --no-cache-dir -r /tmp/pins.txt
 
 # ===============================================================
 # Stage 2: runtime — minimal image with only the application
@@ -213,7 +173,9 @@ COPY --chown=dws:dws scripts/ /app/scripts/
 # Make sure the user can write to the app dir (for sqlite fallback, logs, etc.)
 # P3 加固: 预建 celery beat 调度目录并授权 dws, 使 celery-beat 服务可以非 root 运行
 # (对应 docker-compose.yml celery_beat.user: "dws")。
-RUN mkdir -p /app/logs /app/tmp /var/lib/celery && chown -R dws:dws /app /var/lib/celery
+# E2 运行验证补充：预建 /app/uploads 并归属 dws，使 docker 命名卷 backend_uploads
+# 首次初始化时继承 dws 属主；否则空卷为 root:root，dws 进程上传时报 PermissionError(500)。
+RUN mkdir -p /app/logs /app/tmp /app/uploads /var/lib/celery && chown -R dws:dws /app /var/lib/celery
 
 USER dws
 

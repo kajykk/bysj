@@ -22,6 +22,7 @@ from app.core.audit import record_audit
 from app.core.database import get_db
 from app.core.degradation import record_silent_degradation
 from app.core.deps import require_permission
+from app.core.media_signing import sign_media_url
 from app.core.openapi_responses import COMMON_ERROR_RESPONSES
 from app.core.rate_limit import limiter
 from app.core.response import ok
@@ -98,6 +99,9 @@ async def _process_batch_file(
     upload_base: Path,
     user_id_str: str,
     current_user_id: int,
+    *,
+    tenant_id: int | None = None,
+    actor_role: str = "user",
 ) -> dict:
     """处理批量上传中的单个文件（供 asyncio.gather 并发调用）。"""
     if not file.filename:
@@ -110,7 +114,14 @@ async def _process_batch_file(
         # L-03 修复：与单文件端点共用统一顺序（先校验 MIME 再落盘 + 安全扫描），
         # 失败清理由 _validate_and_save_upload 的 finally 保证
         size = await _validate_and_save_upload(file, save_path, category)
-        url = f"/uploads/{current_user_id}/{save_name}"
+        # S5b：响应返回短时签名 URL，供浏览器原生标签直接访问；
+        # 审计/清理仍使用 canonical 路径（签名参数不落库）。
+        url = sign_media_url(
+            f"/uploads/{current_user_id}/{save_name}",
+            user_id=current_user_id,
+            tenant_id=tenant_id,
+            role=actor_role,
+        )
         return {
             "url": url,
             "filename": save_name,
@@ -302,7 +313,14 @@ async def upload_file(
     logger.info("User %s uploaded %s (%d bytes)", current_user.id, save_name, size)
 
     # P2-33 第二批：改调统一审计 helper SSOT（ip 由 helper 从 request 取）
-    url = f"/uploads/{current_user.id}/{save_name}"
+    canonical_url = f"/uploads/{current_user.id}/{save_name}"
+    # S5b：响应返回短时签名 URL；审计落 canonical 路径，避免签名参数污染历史记录。
+    signed_url = sign_media_url(
+        canonical_url,
+        user_id=current_user.id,
+        tenant_id=current_user.tenant_id,
+        role=current_user.role,
+    )
     await record_audit(
         db,
         actor_id=current_user.id,
@@ -316,7 +334,7 @@ async def upload_file(
             "size": size,
             "category": category,
             "content_type": file.content_type,
-            "url": url,
+            "url": canonical_url,
         },
         request=request,
         tenant_id=current_user.tenant_id,
@@ -325,7 +343,7 @@ async def upload_file(
 
     return ok(
         {
-            "url": url,
+            "url": signed_url,
             "filename": save_name,
             "original_name": html.escape(file.filename),
             "size": size,
@@ -371,7 +389,13 @@ async def upload_batch(
     async def _bounded(f: UploadFile) -> dict:
         async with _sem:
             return await _process_batch_file(
-                f, category, upload_base, user_id_str, current_user.id
+                f,
+                category,
+                upload_base,
+                user_id_str,
+                current_user.id,
+                tenant_id=current_user.tenant_id,
+                actor_role=current_user.role,
             )
 
     results = [

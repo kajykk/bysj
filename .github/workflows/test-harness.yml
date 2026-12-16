@@ -62,7 +62,7 @@ jobs:
           DATABASE_URL: postgresql://postgres:test@localhost:5432/testdb
           REDIS_URL: redis://localhost:6379/0
         run: |
-          python -m pytest backend/tests/test_harness.py backend/tests/test_harness_integration.py --maxfail=1 --disable-warnings --cov-fail-under=0
+          python -m pytest backend/tests/test_harness.py backend/tests/test_harness_integration.py --maxfail=1 --disable-warnings
           # CI-AUDIT-08: 移除前端 vitest / e2e 执行。二者结果既不进入合并报告、也不阻断
           # (下方 load_report/validate_report 对缺失报告已做容错), 却会把 job 拖死:
           #   - vitest 全量套件与 coverage.yml 的 frontend-coverage 重复;

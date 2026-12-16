@@ -31,7 +31,7 @@ def _cached_matches_route(
       ``canary_version`` 与当前运行中的灰度版本一致，否则重算。发错版本的风险
       在这条路径上是有害的（灰度数据失真 → 回滚判据失真），宁可多算一次。
     - **稳定请求**只拒绝「自称灰度结果」的条目；无标记条目放行，以兼容既有
-      缓存写入方（历史条目 TTL 60s 内自然过期，且旧键空间不会被查���）。
+      缓存写入方（历史条目 TTL 60s 内自然过期，且旧键空间不会被查询）。
 
     非 dict 条目一律拒绝。
     """
@@ -66,20 +66,33 @@ class FusionMixin:
                 from app.core.database import AsyncSessionLocal
                 from app.services.canary_manager import canary_manager
 
-                async with AsyncSessionLocal() as db:
-                    decision = await canary_manager.decide_version(
-                        db_session=db,
-                        user_id=user_id,
-                        stable_version="v1.16-risk-calibration",
+                # S4 性能：先命中 10s 读缓存则完全跳过 DB session 创建与 SELECT；
+                # 未命中时回源查询并写入缓存（写路径主动 invalidate_cache）。
+                decision = None
+                cache_reader = getattr(
+                    canary_manager, "try_get_cached_decision", None
+                )
+                if callable(cache_reader):
+                    cache_hit, decision = cache_reader(
+                        user_id, "v1.16-risk-calibration"
                     )
-                    if decision.use_canary:
-                        canary_routed = True
-                        canary_version = decision.canary_version
-                        logger.info(
-                            "[predict_fusion] canary routed: user=%s version=%s",
-                            user_id,
-                            canary_version,
+                else:
+                    cache_hit = False
+                if not cache_hit:
+                    async with AsyncSessionLocal() as db:
+                        decision = await canary_manager.decide_version(
+                            db_session=db,
+                            user_id=user_id,
+                            stable_version="v1.16-risk-calibration",
                         )
+                if decision.use_canary:
+                    canary_routed = True
+                    canary_version = decision.canary_version
+                    logger.info(
+                        "[predict_fusion] canary routed: user=%s version=%s",
+                        user_id,
+                        canary_version,
+                    )
             except Exception as exc:
                 # 路由决策失败 → canary_routed 保持 False、本该进灰度的用户静默走
                 # stable 版本，且响应里不会带 canary_routed 标记 —— 与「路由决策就是

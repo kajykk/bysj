@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect as _inspect
+import ipaddress
 import logging
 import typing as _typing
 from functools import lru_cache
@@ -18,20 +19,48 @@ logger = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=8)
-def _parse_trusted_proxies(raw: str | None) -> frozenset[str]:
-    """解析受信代理 IP 集合。
+def _parse_trusted_proxies(
+    raw: str | None,
+) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """解析受信代理 IP / CIDR 集合（S5：支持网段，适配容器动态 IP）。
 
+    支持单 IP（视为 /32 或 /128）与 CIDR（如 172.16.0.0/12）。非法条目忽略并
+    记录 warning（不静默伪装成受信）。
     OPT-P2-001：以配置原文作为缓存键（maxsize=8 覆盖运行期变更），
-    避免 key_func 在每个请求上重复执行 split + set 构建。
+    避免 key_func 在每个请求上重复执行解析。
     """
     if not raw:
-        return frozenset()
-    return frozenset(ip.strip() for ip in raw.split(",") if ip.strip())
+        return ()
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for entry in raw.split(","):
+        token = entry.strip()
+        if not token:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(token, strict=False))
+        except ValueError:
+            logger.warning("TRUSTED_PROXIES 忽略非法条目: %r", token)
+    return tuple(networks)
 
 
-def _get_trusted_proxy_set() -> frozenset[str]:
+def _get_trusted_proxy_set() -> tuple[
+    ipaddress.IPv4Network | ipaddress.IPv6Network, ...
+]:
     raw = settings.trusted_proxies
     return _parse_trusted_proxies(raw or None)
+
+
+def _ip_matches_trusted(
+    ip: str,
+    trusted_proxies: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...],
+) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return False
+    return any(
+        net.version == addr.version and addr in net for net in trusted_proxies
+    )
 
 
 def get_real_client_ip(request: Request) -> str:
@@ -48,13 +77,13 @@ def get_real_client_ip(request: Request) -> str:
     - 从右向左遍历 X-Forwarded-For，跳过所有受信代理 IP，取第一个非受信 IP 作为真实客户端 IP
     - 仅受信代理的请求才会解析 X-Forwarded-For，防止客户端伪造
     - 若未配置受信代理或头不存在，回退到 ``request.client.host``
-    - 生产环境应配置 TRUSTED_PROXIES 为 nginx/ALB 的 IP
+    - 生产环境应配置 TRUSTED_PROXIES 为 nginx/ALB 的 IP 或 CIDR（推荐私网网段）
     """
     direct_ip = get_remote_address(request)
     trusted_proxies = _get_trusted_proxy_set()
 
     # 仅当直接连接来自受信代理时，才信任 X-Forwarded-For 头
-    if trusted_proxies and direct_ip in trusted_proxies:
+    if trusted_proxies and _ip_matches_trusted(direct_ip, trusted_proxies):
         forwarded_for = request.headers.get("x-forwarded-for", "")
         if forwarded_for:
             # X-Forwarded-For 格式: "client_ip, proxy1, proxy2" (左侧最原始，右侧最近一跳)
@@ -64,7 +93,7 @@ def get_real_client_ip(request: Request) -> str:
             ips = [ip.strip() for ip in forwarded_for.split(",") if ip.strip()]
             if ips:
                 for ip in reversed(ips):
-                    if ip not in trusted_proxies:
+                    if not _ip_matches_trusted(ip, trusted_proxies):
                         return ip
                 # 全部都是受信代理 IP (罕见)，回退到最左侧 IP
                 return ips[0]

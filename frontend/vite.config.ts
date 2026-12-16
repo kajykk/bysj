@@ -6,6 +6,13 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { compression } from 'vite-plugin-compression2'
 import { fileURLToPath, URL } from 'node:url'
+import { readFileSync } from 'node:fs'
+
+const APP_VERSION = (
+  JSON.parse(
+    readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+  ) as { version: string }
+).version
 
 // unplugin-vue-components 的样式 import 在 transform 阶段才注入, Vite 启动扫描看不到.
 // 不预构建时, 首次进入用到新组件的路由会触发 "optimized dependencies changed. reloading",
@@ -112,17 +119,19 @@ export default defineConfig(({ command }) => ({
       resolvers: [ElementPlusResolver()],
       dts: 'src/components.d.ts',
     }),
-    // PERF-P2-008: Brotli 预压缩 (生产环境)
-    // 比 gzip 小 15-25%, 预生成 .br 文件省去运行时压缩开销
-    // nginx 需启用 ngx_brotli + brotli_static on 自动服务 .br 文件
+    // PERF-P2-008 / L3: gzip 预压缩 (生产环境)
+    // nginx 已移除 brotli 模块并启用 gzip_static，预生成 .gz 由 nginx 直接下发，
+    // 避免构建出无法被服务的 .br 死产物并省去运行时压缩 CPU。
     command === 'build' && compression({
-      algorithms: ['brotliCompress'],
+      algorithms: ['gzip'],
       exclude: [/\.png$/, /\.jpg$/, /\.jpeg$/, /\.gif$/, /\.webp$/, /\.ico$/, /\.woff2$/],
       threshold: 1024, // 仅压缩 >1KB 的文件
     }),
   ],
   define: {
     __CSP_NONCE__: JSON.stringify(process.env.VITE_CSP_NONCE || ''),
+    // L2 版本 SSOT：前端展示版本直接取 package.json，与后端 app_version 由脚本校验一致。
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
   },
   resolve: {
     alias: {
@@ -132,7 +141,7 @@ export default defineConfig(({ command }) => ({
     }
   },
   build: {
-    // PERF-P2-008: Brotli 预压缩已在 plugins 中通过 vite-plugin-compression2 启用
+    // PERF-P2-008 / L3: gzip 预压缩已在 plugins 中通过 vite-plugin-compression2 启用
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -253,6 +262,12 @@ export default defineConfig(({ command }) => ({
       },
       '/api': {
         // L-修复：后端实际监听 8000 端口（见 Dockerfile/CI 脚本），修正代理目标端口
+        target: process.env.VITE_BACKEND_PROXY_TARGET || 'http://localhost:8000',
+        changeOrigin: true
+      },
+      // E1 修复：/uploads 为后端的鉴权路由（非 /api 前缀），开发态也需代理，
+      // 否则图片/音频请求会被 Vite 的 SPA 回退返回 index.html。
+      '/uploads': {
         target: process.env.VITE_BACKEND_PROXY_TARGET || 'http://localhost:8000',
         changeOrigin: true
       },

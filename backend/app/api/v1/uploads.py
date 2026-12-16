@@ -13,9 +13,11 @@
 避免破坏已发布到数据库的 ``EducationContent.audio_url`` 记录。
 
 注意：``<audio src="...">`` / ``<img src="...">`` 等浏览器原生标签
-无法携带 Authorization header，因此私有文件路由额外支持 ``?token=`` query 参数。
-这是 access token 的合法用途，但会出现在 nginx access log 中，
-生产环境应配合 HTTPS 与日志脱敏 (SEC-P2-007) 使用。
+无法携带 Authorization header，私有文件路由支持两种 query 鉴权：
+1. S5b 短时签名 URL（推荐）：``?expires=...&uid=...&tid=...&role=...&signature=...``，
+   由上传接口签发、路径绑定、默认 5 分钟过期，不暴露长期 JWT；
+2. ``?token=`` 旧通道（向后兼容，保留给历史链接与旧客户端）。
+生产环境配合 HTTPS 与日志脱敏 (SEC-P2-007) 使用。
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ from app.core.contracts import (
 )
 from app.core.database import get_db
 from app.core.deps import get_current_user, oauth2_scheme
+from app.core.media_signing import verify_signed_media_url
 from app.core.paths import PUBLIC_DIRS, resolve_upload_dir
 from app.core.states import BindingStatus
 from app.models.user import User, UserCounselorBinding
@@ -183,6 +186,11 @@ async def serve_upload(
     filename: Annotated[str, FastPath(description="文件相对路径")],
     current_user: Annotated[User | None, Depends(_optional_resolve_user)] = None,
     db: Annotated[AsyncSession, Depends(get_db)] = None,
+    expires: Annotated[int | None, Query(description="短时签名过期时间 (Unix 秒)")] = None,
+    uid: Annotated[int | None, Query(description="短时签名主体用户 ID")] = None,
+    tid: Annotated[int | None, Query(description="短时签名租户 ID")] = None,
+    role: Annotated[str | None, Query(description="短时签名主体角色")] = None,
+    signature: Annotated[str | None, Query(description="短时签名 (HMAC-SHA256)")] = None,
 ) -> FileResponse:
     """统一处理 /uploads/* 请求，根据 owner 类型分发。
 
@@ -191,7 +199,7 @@ async def serve_upload(
     - filename 可包含子路径，如 ``mindfulness_10min.mp3``
 
     **用户私有文件** (owner 为纯数字)：
-    - 必须鉴权 (Authorization header 或 ``?token=`` query 参数)
+    - 必须鉴权 (Authorization header、``?token=`` 旧参数或 S5b 短时签名 URL)
     - ``user`` 角色：只能访问 ``owner == current_user.id`` 的文件
     - ``counselor`` 角色：只能访问**与自己存在有效绑定**的用户的文件
       （AUDIT-2026-10-08 P1-5 修复：此前可访问任意用户文件）
@@ -231,21 +239,32 @@ async def serve_upload(
 
     user_id = int(owner)
 
-    # 鉴权：私有文件必须登录，current_user 为 None 表示未提供/无效 token
+    # 鉴权：优先 Authorization / 旧 ?token=；无有效用户时校验 S5b 短时签名。
+    # 签名 URL 是路径绑定的能力凭证，校验通过后无需再做角色/绑定/租户分支。
+    signed_access = None
     if current_user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="未提供认证Token",
+        signed_access = verify_signed_media_url(
+            path=f"/uploads/{owner}/{filename}",
+            expires=expires,
+            uid=uid,
+            tid=tid,
+            role=role,
+            signature=signature,
         )
+        if signed_access is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="未提供认证Token",
+            )
 
     # 归属校验
-    if current_user.role == USER_ROLE_USER and current_user.id != user_id:
+    if current_user is not None and current_user.role == USER_ROLE_USER and current_user.id != user_id:
         # 不暴露存在性，统一返回 404
         raise HTTPException(status_code=404, detail="文件不存在")
     # AUDIT-2026-10-01 (P1-2) 修复：原白名单 ("user", "counselor", "admin") 遗漏
     # super_admin，导致平台管理员（最高权限角色）读取任意私有文件被 403。
     # 改为引用 app.core.contracts 的角色常量：字面量散落正是本次漏项的原因。
-    if current_user.role not in (
+    if current_user is not None and current_user.role not in (
         USER_ROLE_USER,
         USER_ROLE_COUNSELOR,
         USER_ROLE_ADMIN,
@@ -264,7 +283,7 @@ async def serve_upload(
     # 前提并不成立；现在绑定接口与详情接口都已补上租户校验（双层）：
     # 1) BindingMixin.bind_by_code 拒绝跨租户绑定；
     # 2) 本端点对 counselor 走绑定校验、对 admin 走下方租户比对。
-    if current_user.role == USER_ROLE_COUNSELOR and current_user.id != user_id:
+    if current_user is not None and current_user.role == USER_ROLE_COUNSELOR and current_user.id != user_id:
         # db 为 None 说明该端点被以无 DB 依赖的方式调用（仅测试构造签名），
         # 此时无法验证绑定 —— 对 counselor 而言这是fail-closed 的正确方向。
         if db is None:
@@ -285,7 +304,7 @@ async def serve_upload(
     # 中等而非严重，但口径缺口与 ``tenant_export.py`` 的写法不一致）。
     # super_admin 是平台角色（require_platform_admin 语义），跨租户读取是其
     # 设计用途，不在此收紧。
-    if current_user.role == USER_ROLE_ADMIN and current_user.id != user_id:
+    if current_user is not None and current_user.role == USER_ROLE_ADMIN and current_user.id != user_id:
         if db is None:
             # 与 counselor 分支同向 fail-closed：无 DB 无法验租户 ⇒ 不暴露存在性
             raise HTTPException(status_code=404, detail="文件不存在")
@@ -333,22 +352,39 @@ async def serve_upload(
         raise HTTPException(status_code=400, detail="非法的文件路径")
 
     # P2-33 第二批：改调统一审计 helper SSOT（ip 由 helper 从 request 取）。
-    # 到此处 current_user 必非空（上游已直接取 current_user.role 做绑定校验）。
+    # S5b：签名访问的 actor 来自已验签的 uid/tid/role，保证审计归属仍然准确。
+    if current_user is not None:
+        audit_actor_id = current_user.id
+        audit_actor_role = current_user.role
+        audit_tenant_id = current_user.tenant_id
+        access_method = "token_or_header"
+    else:
+        if signed_access is None:  # pragma: no cover - 上游已拦截
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="未提供认证Token",
+            )
+        audit_actor_id = signed_access.user_id
+        audit_actor_role = signed_access.role
+        audit_tenant_id = signed_access.tenant_id
+        access_method = "signed_url"
+
     await record_audit(
         db,
-        actor_id=current_user.id,
-        actor_role=current_user.role,
+        actor_id=audit_actor_id,
+        actor_role=audit_actor_role,
         action="user_file_download",
         target_type="user_upload",
         target_id=user_id,
         detail={
             "owner": owner,
             "filename": filename_last,
-            "accessor_role": current_user.role,
-            "self_access": current_user.id == user_id,
+            "accessor_role": audit_actor_role,
+            "self_access": audit_actor_id == user_id,
+            "access_method": access_method,
         },
         request=request,
-        tenant_id=current_user.tenant_id,
+        tenant_id=audit_tenant_id,
     )
     await db.commit()
 

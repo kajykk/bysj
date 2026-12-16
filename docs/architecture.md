@@ -1,7 +1,7 @@
 # 心理健康风险评估系统 - 架构文档
 
-> **版本**: v1.39-grafana-alert-rules + P0-P2 系统优化
-> **更新日期**: 2026-06-28
+> **版本**: 见 [backend/app/core/config.py](../backend/app/core/config.py) 的 `app_version` / `RELEASE_CODENAME`（全仓唯一权威源）
+> **更新日期**: 2026-12-16
 > **状态**: 生产就绪
 
 ---

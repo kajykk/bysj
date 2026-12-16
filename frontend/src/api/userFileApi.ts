@@ -11,6 +11,7 @@ export const userFileApi = {
     const params = category ? { category } : {}
     // C-FE-1 修复：删除手动设置的 'Content-Type': 'multipart/form-data'，
     // 让浏览器自动生成带 boundary 的 Content-Type，否则后端无法解析请求体
+    // S5b：响应 url 为短时签名媒体 URL（含 expires/signature），请在有效期内使用，勿长期持久化。
     return requestData<{ url: string; filename: string; original_name: string; size: number; content_type: string }>(
       request.post('/user/upload', formData, { params })
     )
@@ -29,6 +30,7 @@ export const userFileApi = {
 }
 
 export interface UploadBatchItem {
+  /** S5b：短时签名媒体 URL（含 expires/signature），过期后需重新获取。 */
   url?: string
   filename?: string
   original_name?: string

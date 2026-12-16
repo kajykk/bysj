@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bysj-backend"
-version = "1.0.0"
+version = "3.1.0"
 description = "BYSJ mental-health risk warning backend"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dynamic = ["dependencies"]
 
 [tool.setuptools]
@@ -20,7 +20,7 @@ include = ["app*"]
 dependencies = {file = ["requirements.txt"]}
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
@@ -61,7 +61,7 @@ quote-style = "double"
 # 策略: 适度严格, 不破坏现有代码, 重点检查 app/ 目录
 # 第三方库无 stub 时忽略 missing imports, 避免噪音
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 ignore_missing_imports = true
 follow_imports = "silent"
 show_error_codes = true
@@ -118,7 +118,7 @@ include_external_packages = false
 name = "Core layer must not depend on ml/services layers"
 type = "forbidden"
 source_modules = ["app.core"]
-forbidden_modules = ["app.ml", "app.services"]
+forbidden_modules = ["app.api", "app.ml", "app.services", "app.tasks", "app.monitoring"]
 ignore_imports = [
     # app/core/model_engine/__init__.py: ModelEngine.__init__ 内实例化 fusion/text 组件 (技术债, 74 处引用)
     "app.core.model_engine -> app.ml.fusion_engine",
@@ -139,6 +139,29 @@ ignore_imports = [
     # （tests/test_importlinter_config.py::test_lint_imports_passes）。
     # 这条豁免的删除本身就是 core→services 反向依赖已解除的证据。
 ]
+
+# L1 分层固化：除 core 外，再为 services / ml / models 增加单向依赖契约。
+# 现状均无豁免项；若未来需要跨层调用，必须先补显式 ignore_imports 并说明技术债。
+[[tool.importlinter.contracts]]
+name = "Services layer must not depend on api or ml layers"
+type = "forbidden"
+# 仅约束直接依赖：app.core.model_engine 仍有 6 处已豁免的 core→ml 延迟导入，
+# 若检查间接链会把合法的 services→core 误报为 services→ml（与 AST 直接扫描口径一致）。
+allow_indirect_imports = true
+source_modules = ["app.services"]
+forbidden_modules = ["app.api", "app.ml"]
+
+[[tool.importlinter.contracts]]
+name = "ML layer must not depend on upper layers"
+type = "forbidden"
+source_modules = ["app.ml"]
+forbidden_modules = ["app.api", "app.services", "app.tasks", "app.monitoring", "app.models"]
+
+[[tool.importlinter.contracts]]
+name = "Models layer must not depend on upper layers"
+type = "forbidden"
+source_modules = ["app.models"]
+forbidden_modules = ["app.api", "app.services", "app.ml", "app.tasks", "app.monitoring"]
 
 # MAINT-P3-005: 依赖锁定 (lock files)
 # =============================================================================
