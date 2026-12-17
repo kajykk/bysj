@@ -275,6 +275,9 @@ describe('i18n 语言包完整性测试（T-306）', () => {
         'adminKillSwitch',
         // AUDIT-2026-10-01 (P2)：合规审计日志页面命名空间
         'adminAuditLogs',
+        // Phase 4 P1：内容治理与运营看板页面命名空间
+        'adminContentGovernance',
+        'adminOpsDashboard',
       ]
       expect(Object.keys(zhCNObj).sort()).toEqual([...EXPECTED_TOP_KEYS].sort())
       expect(Object.keys(enUSObj).sort()).toEqual([...EXPECTED_TOP_KEYS].sort())

@@ -56,6 +56,27 @@ export interface BatchExportRequest {
   filename?: string
 }
 
+/** PERF-P1-005：Excel 异步导出任务（字段与后端 ExcelJob.to_status_dict 对齐） */
+export interface ExcelJobStatus {
+  id: string
+  status: 'queued' | 'running' | 'completed' | 'failed'
+  filename: string
+  progress: number
+  created_at: string
+  started_at?: string | null
+  completed_at?: string | null
+  error?: string | null
+  file_size?: number
+  row_count?: number
+  column_count?: number
+}
+
+export interface ExcelJobCreateResult {
+  job_id: string
+  status: string
+  message?: string
+}
+
 export interface UserRiskExportJson {
   days: number
   direction?: string
@@ -87,6 +108,16 @@ export const reportsApi = {
     requestData<{ jobs: PdfJobItem[]; total: number }>(dedupedGet('/reports/pdf/jobs')),
   batchExportExcel: (payload: BatchExportRequest) =>
     request.post<Blob>('/reports/batch-export/excel', payload, { responseType: 'blob', timeout: LONG_RUNNING_API_TIMEOUT_MS }).then((res) => res.data),
+
+  // PERF-P1-005：Excel 异步导出（创建 → 轮询状态 → 下载）
+  createBatchExportExcelAsync: (payload: BatchExportRequest) =>
+    requestData<ExcelJobCreateResult>(request.post('/reports/batch-export/excel/async', payload, { timeout: LONG_RUNNING_API_TIMEOUT_MS })),
+  getExcelJobStatus: (jobId: string) =>
+    requestData<ExcelJobStatus>(dedupedGet(`/reports/excel/${jobId}/status`)),
+  downloadExcelJob: (jobId: string) =>
+    dedupedGet<Blob>(`/reports/excel/${jobId}/download`, { responseType: 'blob' }).then((res) => res.data),
+  listExcelJobs: () =>
+    requestData<{ jobs: ExcelJobStatus[]; total: number }>(dedupedGet('/reports/excel/jobs')),
 
   // celery 变体（R-B：已并入统一端点 /reports/pdf/{job_id}/status|download，保留方法名兼容）
   // DEPRECATED: 请改用 getPdfJobStatus / downloadPdf

@@ -93,7 +93,9 @@ sectionDaily: 'Daily Work',
       observability: 'Observability',
       monitoring: 'Monitoring',
       canary: 'Canary',
-      modelKillSwitch: 'Kill Switch'
+      modelKillSwitch: 'Kill Switch',
+      contentGovernance: 'Content Governance',
+      opsDashboard: 'Ops Dashboard'
     }
   },
   layout: {
@@ -232,7 +234,16 @@ templates: 'Report Templates',
     columnsLimit: 'Up to 50 export columns',
     placeholderJson: 'Enter JSON',
     excelColsPlaceholder: 'e.g. risk_score,severity',
-    excelFilenamePlaceholder: 'e.g. risk_report_2024'
+    excelFilenamePlaceholder: 'e.g. risk_report_2024',
+    asyncExportExcel: 'Async export',
+    excelQueued: 'Async export job created',
+    excelReady: 'Excel is ready to download',
+    excelFailed: 'Excel export failed',
+    excelStatusLoadFailed: 'Failed to query export job status',
+    excelStatusQueued: 'Queued',
+    excelStatusRunning: 'Generating',
+    excelStatusCompleted: 'Completed',
+    excelStatusFailed: 'Failed'
   },
   canary: {
 running: 'Running',

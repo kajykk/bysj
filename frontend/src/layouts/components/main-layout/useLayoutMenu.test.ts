@@ -40,6 +40,9 @@ const ADMIN_PATHS = [
   '/admin/dashboard',
   '/admin/accounts',
   '/admin/templates',
+  // Phase 4 P1：内容治理与运营看板入口
+  '/admin/content-governance',
+  '/admin/ops-dashboard',
   '/admin/settings',
   '/admin/operation-logs',
   // AUDIT-2026-10-01 (P2)：合规审计日志页

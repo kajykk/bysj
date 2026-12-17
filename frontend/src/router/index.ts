@@ -147,6 +147,13 @@ const routes = [
       { path: 'admin/dashboard', alias: '/admin/dashboard', component: () => import('@/views/admin/AdminDashboard.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.home' } },
       { path: 'admin/accounts', alias: '/admin/users', component: () => import('@/views/admin/AdminAccountsPage.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.accounts' } },
       { path: 'admin/templates', alias: ['/admin/templates', '/admin/intervention-library'], component: () => import('@/views/admin/AdminTemplatesPage.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.templates' } },
+      // Phase 4 P1：内容治理（审核 / 下架 / 恢复 / 历史），仅平台管理员
+      {
+        path: 'admin/content-governance',
+        alias: '/admin/content-governance',
+        component: () => import('@/views/admin/AdminContentGovernancePage.vue'),
+        meta: { role: ['admin', 'super_admin'], title: 'nav.admin.contentGovernance' }
+      },
       { path: 'admin/settings', alias: '/admin/settings', component: () => import('@/views/admin/AdminSettingsPage.vue'), meta: { role: ['admin', 'super_admin'], title: 'nav.admin.settings', keepAlive: true } },
       {
         path: 'admin/operation-logs',
@@ -184,6 +191,13 @@ const routes = [
         alias: '/user/reports',
         component: () => import('@/views/user/UserReportsPage.vue'),
         meta: { role: 'user', permissions: ROUTE_PERMISSIONS.userReports, title: 'nav.user.reports' }
+      },
+      // Phase 4 P1：运营看板（只读），仅平台管理员
+      {
+        path: 'admin/ops-dashboard',
+        alias: '/admin/ops-dashboard',
+        component: () => import('@/views/admin/AdminOpsDashboardPage.vue'),
+        meta: { role: ['admin', 'super_admin'], title: 'nav.admin.opsDashboard' }
       },
       {
         path: 'admin/reports',
