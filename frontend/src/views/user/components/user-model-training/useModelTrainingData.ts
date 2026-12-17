@@ -10,7 +10,7 @@ import { useRouter } from 'vue-router'
 import { modelApi, type ModelStatusResult } from '@/api/modelApi'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate } from '@/utils/formatUtils'
-import { isAdminRole } from '@/utils/roles'
+import { isAdminRole, isUserRole } from '@/utils/roles'
 import {
   type TrainingLogRow,
   type ActiveJob,
@@ -210,6 +210,12 @@ export function useModelTrainingData() {
   }
 
   const goToRiskPage = () => {
+    // R04：模型训练页收归管理员后，管理员没有学生风险评估页（meta.role=user）的权限，
+    // 直接跳转会被守卫拦到 403。这里给出明确说明，而不是把用户丢到无权限页。
+    if (!isUserRole(authStore.role)) {
+      ElMessage.info(t('userModelTraining.riskPageNotAvailable'))
+      return
+    }
     pushTrainingLog('nav', t('userModelTraining.logNavToRisk'), 'info')
     router.push('/user/risk')
   }

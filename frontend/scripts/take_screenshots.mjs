@@ -27,7 +27,8 @@ const SCREENSHOTS = [
   { name: '01-user-dashboard',     url: '/user/dashboard',      desc: '用户仪表盘',         creds: USER_CREDENTIALS },
   { name: '02-risk-assessment',     url: '/user/risk',           desc: '多模态风险评估',     creds: USER_CREDENTIALS },
   { name: '03-real-time-warning',   url: '/user/warnings',       desc: '实时预警监控',       creds: USER_CREDENTIALS },
-  { name: '04-model-training',      url: '/user/model-training', desc: 'ML 训练与实验中心',  creds: USER_CREDENTIALS },
+  // R04：模型训练/实验为管理员内部工具，入口迁移到 /admin/model-training
+  { name: '04-model-training',      url: '/admin/model-training', desc: 'ML 训练与实验中心',  creds: ADMIN_CREDENTIALS },
   { name: '05-report-center',       url: '/user/assessments',    desc: '评估报告中心',       creds: USER_CREDENTIALS },
 ];
 

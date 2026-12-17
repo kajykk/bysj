@@ -11,6 +11,9 @@ import {
   formatArrayText,
   getRiskScoreColor,
   RISK_SCORE_COLORS,
+  STRUCTURED_RISK_THRESHOLDS,
+  structuredScoreBand,
+  formatThresholdValues,
 } from '@/utils/riskFormatters'
 
 describe('riskFormatters', () => {
@@ -108,6 +111,31 @@ describe('riskFormatters', () => {
       expect(getRiskScoreColor(40)).toBe(RISK_SCORE_COLORS.mild)
       expect(getRiskScoreColor(41)).toBe(RISK_SCORE_COLORS.moderate)
       expect(getRiskScoreColor(80)).toBe(RISK_SCORE_COLORS.high)
+    })
+  })
+
+  // R03：结构化阈值只有一个兜底常量来源。组件不得复制数值；
+  // 服务端下发时一律以传入值为准，本常量只负责缺失兜底与展示。
+  describe('STRUCTURED_RISK_THRESHOLDS 单源', () => {
+    it('兜底常量为 v1.23 校准分位点 20/70/93/97', () => {
+      expect(STRUCTURED_RISK_THRESHOLDS).toEqual({
+        mild: 20,
+        moderate: 70,
+        high: 93,
+        critical: 97,
+      })
+    })
+
+    it('structuredScoreBand 默认使用兜底常量', () => {
+      expect(structuredScoreBand(2)).toBe('70–92')
+      expect(formatThresholdValues(STRUCTURED_RISK_THRESHOLDS)).toBe('20 / 70 / 93 / 97')
+    })
+
+    it('传入服务端阈值时不混用本地常量', () => {
+      const served = { mild: 10, moderate: 20, high: 30, critical: 40 }
+      expect(structuredScoreBand(2, served)).toBe('20–29')
+      expect(structuredScoreBand(0, served)).toBe('0–9')
+      expect(formatThresholdValues(served)).toBe('10 / 20 / 30 / 40')
     })
   })
 })

@@ -19,7 +19,7 @@ export interface GuardAuthState {
 }
 
 export interface GuardRouteMeta {
-  // SEC-FIX (H5): 支持多角色路由（如 /user/model-training 允许 user 与 admin 访问），
+  // SEC-FIX (H5): 支持多角色路由（如 /counselor/reviews 允许 counselor 与 admin 访问），
   // 数组语义为“任一角色匹配即可”
   role?: string | string[]
   permissions?: PermissionKey[]
@@ -45,9 +45,9 @@ const isAdminArea = (toPath: string, meta: GuardRouteMeta): boolean => {
   if (toPath.startsWith('/admin')) return true
   const roles = meta.role ? (Array.isArray(meta.role) ? meta.role : [meta.role]) : []
   // 只有当 meta.role **全部**是 admin 类时才按管理端口径约束。
-  // 用 every 而非 some：`/user/model-training` 这类多角色路由
-  // （['user','admin','super_admin']）位于用户区，若按 some 判定会把
-  // 正常 admin 用户挡在门外——那是误伤，不是防护。
+  // 用 every 而非 some：`/counselor/reviews` 这类多角色路由
+  // （['counselor','admin','super_admin']）同时服务咨询师与管理员，若按 some 判定
+  // 会把 counselor 路由误当管理端口径处理——那是误伤，不是防护。
   return roles.length > 0 && roles.every((role) => isAdminRole(role))
 }
 

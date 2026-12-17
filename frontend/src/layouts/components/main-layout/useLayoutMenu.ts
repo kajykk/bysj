@@ -44,6 +44,9 @@ const adminMenus: MenuItem[] = [
   { titleKey: 'nav.admin.reports', path: '/admin/reports', icon: 'file-text' },
   { titleKey: 'nav.admin.observability', path: '/admin/observability', icon: 'chart-line', tourTarget: 'admin-observability' },
   { titleKey: 'nav.admin.monitoring', path: '/admin/monitoring', icon: 'device-desktop' },
+  // R04：模型训练/实验属于内部 ML 能力（后端要求 admin.predict.audit），
+  // 入口归管理员菜单；学生端不再出现「模型训练」。
+  { titleKey: 'nav.admin.modelTraining', path: '/admin/model-training', icon: 'file-text' },
   { titleKey: 'nav.admin.canary', path: '/admin/canary', icon: 'rocket' },
   // AUDIT-2026-10-01 (P1-7)：模型暂停开关（事故止血）。此前无 UI 入口。
   { titleKey: 'nav.admin.modelKillSwitch', path: '/admin/model-kill-switch', icon: 'alert-triangle' }
@@ -53,7 +56,7 @@ const roleMenus: Record<string, MenuItem[]> = {
   user: [
     { titleKey: 'nav.user.home', path: '/user/dashboard', icon: 'home', tourTarget: 'user-dashboard' },
     { titleKey: 'nav.user.risk', path: '/user/risk', icon: 'chart-line', tourTarget: 'user-risk' },
-    { titleKey: 'nav.user.modelTraining', path: '/user/model-training', icon: 'file-text' },
+    // R04：学生端不提供模型训练/实验入口（内部 ML 工具，仅管理员可用）
     { titleKey: 'nav.user.intervention', path: '/user/intervention', icon: 'calendar' },
     { titleKey: 'nav.user.content', path: '/user/content', icon: 'book' },
     { titleKey: 'nav.user.warnings', path: '/user/warnings', icon: 'alert-triangle', tourTarget: 'user-warnings' },

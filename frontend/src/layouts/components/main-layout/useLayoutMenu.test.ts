@@ -19,7 +19,6 @@ import { describe, it, expect, vi } from 'vitest'
 const USER_PATHS = [
   '/user/dashboard',
   '/user/risk',
-  '/user/model-training',
   '/user/intervention',
   '/user/content',
   '/user/warnings',
@@ -51,6 +50,7 @@ const ADMIN_PATHS = [
   '/admin/reports',
   '/admin/observability',
   '/admin/monitoring',
+  '/admin/model-training',
   '/admin/canary',
   '/admin/model-kill-switch',
 ]
@@ -100,7 +100,16 @@ describe('useLayoutMenu 分组', () => {
 
   it('历史漏项：模板管理与模型训练也必须可见', () => {
     expect(visiblePaths('admin')).toContain('/admin/templates')
-    expect(visiblePaths('user')).toContain('/user/model-training')
+    // R04：模型训练入口归管理员菜单，学生端不再出现
+    expect(visiblePaths('admin')).toContain('/admin/model-training')
+    expect(visiblePaths('super_admin')).toContain('/admin/model-training')
+  })
+
+  it('R04：学生侧边栏不出现模型训练/模型实验入口，条目数为 8', () => {
+    const paths = visiblePaths('user')
+    expect(paths).not.toContain('/user/model-training')
+    expect(paths).not.toContain('/admin/model-training')
+    expect(paths).toHaveLength(8)
   })
 
   it('没有任何菜单项被分组漏掉（兜底分组回归：数量与清单双向一致）', () => {

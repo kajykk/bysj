@@ -58,12 +58,24 @@ export interface StructuredCollectResult {
   // 前端需三态渲染: true=已生成 / false=未生成 / null=处理中(异步待定)
   warning_generated: boolean | null
   warning_id: number | null
+  // R03：用户侧评估响应也下发结构化阈值（与模型侧同源），作为前端阈值首选来源。
+  // 缺失时前端依次回退 modelTabResult.thresholds → 本地常量并显式标注。
+  thresholds?: { mild: number; moderate: number; high: number; critical: number } | null
+  threshold_source?: 'calibration_v123_p25_p50_p75_p90' | 'fallback' | string | null
 }
+
+/** R01：文本自评进入人工复核闭环的登记状态。 */
+export type TextReviewStatus = 'created' | 'merged' | 'not_required' | 'failed'
 
 export interface TextAnalyzeResult {
   entry_id: number
   sentiment_score: number
   sentiment_label: string
+  // R01：后端新增的复核登记结果（旧后端缺省时按无状态处理）
+  review_required?: boolean
+  review_task_id?: number | null
+  review_priority?: string | null
+  review_status?: TextReviewStatus | null
 }
 
 /**

@@ -242,12 +242,25 @@ const loadSettings = async () => {
 const saveSettings = async () => {
   settingsSaving.value = true
   try {
-    await userApi.updateWarningSettings({
-      notify_channels: channelsToRecord(settingsForm.notify_channels),
-      threshold_level: settingsForm.threshold_level,
-      quiet_hours_start: settingsForm.quiet_hours_start || undefined,
-      quiet_hours_end: settingsForm.quiet_hours_end || undefined
-    })
+    // R05：只提交真正生效的字段。被禁用的字段（effective === false）不进入请求体，
+    // 避免把「仅保存、不生效」的偏好当成生效配置回写；历史值仍照常回显与展示。
+    // effective 缺失（undefined）表示服务端未声明，控件未禁用，按可编辑字段提交。
+    const payload: {
+      threshold_level: number
+      notify_channels?: Record<string, boolean>
+      quiet_hours_start?: string
+      quiet_hours_end?: string
+    } = { threshold_level: settingsForm.threshold_level }
+
+    if (effectiveSettings.notify_channels !== false) {
+      payload.notify_channels = channelsToRecord(settingsForm.notify_channels)
+    }
+    if (effectiveSettings.quiet_hours !== false) {
+      payload.quiet_hours_start = settingsForm.quiet_hours_start || undefined
+      payload.quiet_hours_end = settingsForm.quiet_hours_end || undefined
+    }
+
+    await userApi.updateWarningSettings(payload)
     ElMessage.success(t('userSettings.alert.saved'))
   } catch (error) {
     ElMessage.error(normalizeHttpError(error, t('userSettings.alert.saveFailed')).detail)

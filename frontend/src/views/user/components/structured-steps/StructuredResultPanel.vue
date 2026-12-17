@@ -43,6 +43,16 @@
       show-icon
       :title="t('structuredAssess.fallbackThresholdNotice')"
     />
+    <!-- R03：两个服务端来源都缺失时，显式标注本地兜底口径（唯一常量来源 riskFormatters） -->
+    <el-alert
+      v-if="thresholdSource === 'local'"
+      class="input-adjust-alert"
+      type="info"
+      :closable="false"
+      show-icon
+      :title="t('structuredAssess.localThresholdNotice')"
+      data-testid="local-threshold-notice"
+    />
     <!-- 输入域修正提示：钳制/中性化是保护性处理，用信息态轻提示，不用报错红字 -->
     <el-alert
       v-if="hasInputAdjustments"
@@ -296,24 +306,50 @@ function resultIcon(level: number | null | undefined): 'success' | 'warning' | '
   return 'error'
 }
 
-// 阈值单源优先使用服务端下发值；缺失时回退本地常量，并在文案上显式标注，
-// 不允许把两套口径静默混用。
-const servedThresholds = computed<{ values: StructuredThresholds; fromServer: boolean }>(() => {
-  const raw = props.modelTabResult?.thresholds
-  if (
-    raw &&
+// 阈值单源：优先「本次用户侧评估」响应（structuredResult.thresholds），
+// 其次兼容模型侧响应（modelTabResult.thresholds），最后才回退本地常量。
+// 本地常量只允许来自 riskFormatters.ts 的 STRUCTURED_RISK_THRESHOLDS，
+// 组件内不得再写阈值数值副本；回退时通过阈值来源标注显式告知用户。
+type ThresholdSourceScope = 'structured' | 'model' | 'local'
+
+function isValidThresholds(
+  raw: StructuredThresholds | null | undefined
+): raw is StructuredThresholds {
+  return (
+    !!raw &&
     [raw.mild, raw.moderate, raw.high, raw.critical].every(
       (value) => typeof value === 'number' && Number.isFinite(value)
     )
-  ) {
-    return { values: raw, fromServer: true }
+  )
+}
+
+const servedThresholds = computed<{
+  values: StructuredThresholds
+  fromServer: boolean
+  source: ThresholdSourceScope
+}>(() => {
+  const fromStructured = props.structuredResult?.thresholds
+  if (isValidThresholds(fromStructured)) {
+    return { values: fromStructured, fromServer: true, source: 'structured' }
   }
-  return { values: STRUCTURED_RISK_THRESHOLDS, fromServer: false }
+  const fromModel = props.modelTabResult?.thresholds
+  if (isValidThresholds(fromModel)) {
+    return { values: fromModel, fromServer: true, source: 'model' }
+  }
+  return { values: STRUCTURED_RISK_THRESHOLDS, fromServer: false, source: 'local' }
 })
 
-const isFallbackThresholdSource = computed(
-  () => props.modelTabResult?.threshold_source === 'fallback'
-)
+const thresholdSource = computed(() => servedThresholds.value.source)
+
+const isFallbackThresholdSource = computed(() => {
+  if (servedThresholds.value.source === 'structured') {
+    return props.structuredResult?.threshold_source === 'fallback'
+  }
+  if (servedThresholds.value.source === 'model') {
+    return props.modelTabResult?.threshold_source === 'fallback'
+  }
+  return false
+})
 
 function scoreBandNote(level: number | null | undefined): string {
   if (level == null || !Number.isFinite(level)) {

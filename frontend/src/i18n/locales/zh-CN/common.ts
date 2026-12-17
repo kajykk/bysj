@@ -62,7 +62,6 @@ sectionDaily: '日常工作',
     user: {
       home: '用户首页',
       risk: '风险评估',
-      modelTraining: '模型训练入口',
       intervention: '干预计划',
       content: '内容中心',
       warnings: '我的预警',
@@ -92,6 +91,7 @@ sectionDaily: '日常工作',
       reports: '报告中心',
       observability: '可观测性',
       monitoring: '系统监控',
+      modelTraining: '模型训练',
       canary: '金丝雀管理',
       modelKillSwitch: '模型暂停开关'
     }

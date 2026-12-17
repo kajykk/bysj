@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import StructuredResultPanel from './StructuredResultPanel.vue'
 import i18n from '@/i18n'
 import type { ModelPredictResponse } from '@/api/modelApi'
+import type { StructuredCollectResult } from '@/api/userRiskApi'
 
 function buildResult(overrides: Partial<ModelPredictResponse> = {}): ModelPredictResponse {
   return {
@@ -146,5 +147,116 @@ describe('StructuredResultPanel input adjustments', () => {
   it('hides the hint when nothing was adjusted', () => {
     const wrapper = mountPanel(buildResult())
     expect(wrapper.text()).not.toContain('部分输入已按模型范围自动修正')
+  })
+})
+
+/** R03：用户侧 /user/data/collect 响应（服务端阈值来源之一）。 */
+function buildStructuredCollect(
+  overrides: Partial<StructuredCollectResult> = {}
+): StructuredCollectResult {
+  return {
+    assessment_id: 1,
+    risk_score: 30,
+    risk_level: 2,
+    severity: 'moderate',
+    risk_factors: [],
+    warning_generated: false,
+    warning_id: null,
+    ...overrides,
+  }
+}
+
+function mountBoth(
+  structuredResult: StructuredCollectResult | null,
+  modelTabResult: ModelPredictResponse | null
+) {
+  return mount(StructuredResultPanel, {
+    props: { structuredResult, modelTabResult },
+    global: { plugins: [i18n] },
+  })
+}
+
+describe('StructuredResultPanel 阈值单源（R03）', () => {
+  it('优先使用本次用户侧评估下发的阈值（10/20/30/40）', () => {
+    const wrapper = mountBoth(
+      buildStructuredCollect({
+        risk_level: 2,
+        thresholds: { mild: 10, moderate: 20, high: 30, critical: 40 },
+        threshold_source: 'calibration_v123_p25_p50_p75_p90',
+      }),
+      null
+    )
+    const text = wrapper.text()
+    expect(text).toContain('20–29')
+    expect(text).toContain('10 / 20 / 30 / 40')
+    // 不得回退本地 20/70/93/97
+    expect(text).not.toContain('20 / 70 / 93 / 97')
+    expect(text).not.toContain('本地口径')
+    expect(wrapper.find('[data-testid="local-threshold-notice"]').exists()).toBe(false)
+  })
+
+  it('模型侧失败（modelTabResult=null）但用户侧成功时仍用用户侧阈值', () => {
+    const wrapper = mountBoth(
+      buildStructuredCollect({
+        risk_level: 3,
+        thresholds: { mild: 10, moderate: 20, high: 30, critical: 40 },
+      }),
+      null
+    )
+    const text = wrapper.text()
+    expect(text).toContain('30–39')
+    expect(text).toContain('10 / 20 / 30 / 40')
+    expect(text).not.toContain('70–92')
+  })
+
+  it('两个来源都缺失时使用唯一本地兜底常量并显式标注', () => {
+    const wrapper = mountBoth(buildStructuredCollect({ risk_level: 2 }), null)
+    const text = wrapper.text()
+    expect(text).toContain('20 / 70 / 93 / 97')
+    expect(text).toContain('本地口径，服务端未下发')
+    expect(wrapper.find('[data-testid="local-threshold-notice"]').exists()).toBe(true)
+  })
+
+  it('用户侧与模型侧同时存在时用户侧优先', () => {
+    const wrapper = mountBoth(
+      buildStructuredCollect({
+        risk_level: 2,
+        thresholds: { mild: 10, moderate: 20, high: 30, critical: 40 },
+      }),
+      buildResult({
+        risk_level: 2,
+        thresholds: { mild: 5, moderate: 50, high: 70, critical: 85 },
+      })
+    )
+    const text = wrapper.text()
+    expect(text).toContain('10 / 20 / 30 / 40')
+    expect(text).not.toContain('5 / 50 / 70 / 85')
+  })
+
+  it('用户侧未下发阈值时兼容模型侧阈值', () => {
+    const wrapper = mountBoth(
+      buildStructuredCollect({ risk_level: 2, thresholds: null, threshold_source: null }),
+      buildResult({
+        risk_level: 2,
+        thresholds: { mild: 5, moderate: 50, high: 70, critical: 85 },
+      })
+    )
+    const text = wrapper.text()
+    expect(text).toContain('5 / 50 / 70 / 85')
+    expect(text).not.toContain('20 / 70 / 93 / 97')
+  })
+
+  it('用户侧 threshold_source=fallback 时展示兜底口径提示', () => {
+    const wrapper = mountBoth(
+      buildStructuredCollect({
+        risk_level: 2,
+        thresholds: { mild: 5, moderate: 50, high: 70, critical: 85 },
+        threshold_source: 'fallback',
+      }),
+      null
+    )
+    const text = wrapper.text()
+    expect(text).toContain('当前为兜底评分口径')
+    expect(text).toContain('50–69')
   })
 })

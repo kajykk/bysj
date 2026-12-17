@@ -62,7 +62,6 @@ sectionDaily: 'Daily Work',
     user: {
       home: 'User Home',
       risk: 'Risk Assessment',
-      modelTraining: 'Model Training',
       intervention: 'Intervention Plan',
       content: 'Content Center',
       warnings: 'My Warnings',
@@ -92,6 +91,7 @@ sectionDaily: 'Daily Work',
       reports: 'Reports',
       observability: 'Observability',
       monitoring: 'Monitoring',
+      modelTraining: 'Model Training',
       canary: 'Canary',
       modelKillSwitch: 'Kill Switch'
     }

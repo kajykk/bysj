@@ -106,6 +106,18 @@
         />
       </el-col>
     </el-row>
+
+    <!-- R04：实验能力从学生风险页迁移到管理员模型训练页（仅管理员可达） -->
+    <section
+      class="experiment-section"
+      data-testid="model-experiment-section"
+    >
+      <div class="section-head">
+        <span class="section-title">{{ t('experimentAssess.panelTitle') }}</span>
+        <span class="section-hint">{{ t('experimentAssess.adminOnlyHint') }}</span>
+      </div>
+      <ExperimentTab :can-train="canTrain" />
+    </section>
   </div>
 </template>
 
@@ -118,6 +130,7 @@ import TrainingArtifactsCard from './components/user-model-training/TrainingArti
 import TrainingLogCard from './components/user-model-training/TrainingLogCard.vue'
 import TrainingRegistryCard from './components/user-model-training/TrainingRegistryCard.vue'
 import TrainingSidePanel from './components/user-model-training/TrainingSidePanel.vue'
+import ExperimentTab from './components/ExperimentTab.vue'
 import { useModelTrainingData } from './components/user-model-training/useModelTrainingData'
 
 const { t } = useI18n()
@@ -199,6 +212,29 @@ const {
 
 .action-grid {
   margin-top: 8px;
+}
+
+.experiment-section {
+  margin-top: 16px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.section-title {
+  font-size: var(--font-size-large);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.section-hint {
+  font-size: var(--font-size-extra-small);
+  color: var(--text-secondary);
 }
 </style>
 

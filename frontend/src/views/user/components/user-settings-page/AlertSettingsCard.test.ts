@@ -109,12 +109,12 @@ describe('AlertSettingsCard 生效状态', () => {
     await flushPromises()
 
     expect(updateWarningSettingsMock).toHaveBeenCalledTimes(1)
-    expect(updateWarningSettingsMock).toHaveBeenCalledWith({
-      threshold_level: 3,
-      notify_channels: { in_app: true, email: true, sms: false, websocket: false },
-      quiet_hours_start: '22:00',
-      quiet_hours_end: '07:00',
-    })
+    // R05：被禁用（未生效）的 notify_channels / quiet_hours 不进入请求体
+    expect(updateWarningSettingsMock).toHaveBeenCalledWith({ threshold_level: 3 })
+    const payload = updateWarningSettingsMock.mock.calls[0][0] as Record<string, unknown>
+    expect(payload).not.toHaveProperty('notify_channels')
+    expect(payload).not.toHaveProperty('quiet_hours_start')
+    expect(payload).not.toHaveProperty('quiet_hours_end')
   })
 
   it('effective 缺失：不默认全部生效，显示服务端为准且不禁用已保存控件', async () => {
@@ -131,5 +131,91 @@ describe('AlertSettingsCard 生效状态', () => {
     expect(wrapper.findComponent(ElCheckboxGroup).props('disabled')).toBe(false)
     expect(wrapper.findAllComponents(ElTimeSelect).every((select) => select.props('disabled') === false)).toBe(true)
     expect(wrapper.findComponent(ElSelect).props('modelValue')).toBe(3)
+  })
+})
+
+/**
+ * R05：保存请求体只包含真正生效（未被禁用）的字段。
+ * 历史已存值仍回显，但界面保持禁用，且不会随保存写回请求体。
+ */
+describe('AlertSettingsCard 保存请求体收敛（R05）', () => {
+  beforeEach(() => {
+    i18n.global.locale.value = 'zh-CN'
+    getWarningSettingsMock.mockReset()
+    updateWarningSettingsMock.mockReset()
+    updateWarningSettingsMock.mockResolvedValue({ message: 'ok' })
+  })
+
+  const clickSave = async (wrapper: Awaited<ReturnType<typeof mountCard>>) => {
+    const saveButton = wrapper.findAll('button').find((button) => button.text().includes('保存设置'))
+    expect(saveButton).toBeDefined()
+    await saveButton!.trigger('click')
+    await flushPromises()
+  }
+
+  it('三种字段全 true：全部生效字段进入请求体', async () => {
+    getWarningSettingsMock.mockResolvedValue(makeSettings({
+      threshold_level: true,
+      quiet_hours: true,
+      notify_channels: true,
+    }))
+    const wrapper = await mountCard()
+    await clickSave(wrapper)
+
+    expect(updateWarningSettingsMock).toHaveBeenCalledWith({
+      threshold_level: 3,
+      notify_channels: { in_app: true, email: true, sms: false, websocket: false },
+      quiet_hours_start: '22:00',
+      quiet_hours_end: '07:00',
+    })
+  })
+
+  it('仅 notify_channels 未生效：请求体不含渠道字段，但阈值与免打扰照常提交', async () => {
+    getWarningSettingsMock.mockResolvedValue(makeSettings({
+      threshold_level: true,
+      quiet_hours: true,
+      notify_channels: false,
+    }))
+    const wrapper = await mountCard()
+    await clickSave(wrapper)
+
+    expect(updateWarningSettingsMock).toHaveBeenCalledWith({
+      threshold_level: 3,
+      quiet_hours_start: '22:00',
+      quiet_hours_end: '07:00',
+    })
+    const payload = updateWarningSettingsMock.mock.calls[0][0] as Record<string, unknown>
+    expect(payload).not.toHaveProperty('notify_channels')
+  })
+
+  it('仅 quiet_hours 未生效：请求体不含免打扰字段', async () => {
+    getWarningSettingsMock.mockResolvedValue(makeSettings({
+      threshold_level: true,
+      quiet_hours: false,
+      notify_channels: true,
+    }))
+    const wrapper = await mountCard()
+    await clickSave(wrapper)
+
+    const payload = updateWarningSettingsMock.mock.calls[0][0] as Record<string, unknown>
+    expect(payload).toEqual({
+      threshold_level: 3,
+      notify_channels: { in_app: true, email: true, sms: false, websocket: false },
+    })
+    expect(payload).not.toHaveProperty('quiet_hours_start')
+    expect(payload).not.toHaveProperty('quiet_hours_end')
+  })
+
+  it('effective 缺失（服务端未声明）：控件未禁用，按可编辑字段提交', async () => {
+    getWarningSettingsMock.mockResolvedValue({ ...baseSettings })
+    const wrapper = await mountCard()
+    await clickSave(wrapper)
+
+    expect(updateWarningSettingsMock).toHaveBeenCalledWith({
+      threshold_level: 3,
+      notify_channels: { in_app: true, email: true, sms: false, websocket: false },
+      quiet_hours_start: '22:00',
+      quiet_hours_end: '07:00',
+    })
   })
 })
