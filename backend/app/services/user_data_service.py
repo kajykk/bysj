@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.degradation import record_silent_degradation
 from app.core.model_engine import model_engine
 from app.core.model_engine.text_fusion import persistent_text_risk_level
-from app.core.risk_thresholds import MODALITY_RISK_THRESHOLDS
+from app.core.risk_thresholds import MODALITY_RISK_THRESHOLDS, ensure_finite_score
 from app.models.assessment import (
     DataDraft,
     PhysiologicalRecord,
@@ -17,6 +17,8 @@ from app.models.assessment import (
     TextEntry,
 )
 from app.models.risk import RiskAssessment
+from app.schemas.review import ReviewPriority, ReviewTaskCreate
+from app.services.review_service import ReviewService
 from app.services.risk_assessment_latest import save_latest_assessment
 from app.services.risk_service import RiskService
 
@@ -53,11 +55,14 @@ class UserDataService:
         user_id: int,
         assessment_type: str,
         payload: dict | None = None,
-    ) -> None:
+    ) -> RiskAssessment | None:
         """保存评估结果到数据库（内联实现，避免反向依赖 API 层）。
 
         M18 修复：将 save_assessment_result 核心逻辑下沉到 service 层。
         不自动 commit，由调用方管理事务（配合 M19 的事务一致性修复）。
+
+        R01：返回新建的 ``RiskAssessment``（无效风险分时不保存，返回 ``None``），
+        供文本自评链路把 ``risk_report_id`` 指向本次评估。
         """
         structured_score: float | None = None
         text_score: float | None = None
@@ -100,7 +105,7 @@ class UserDataService:
                 user_id,
                 risk_score_value,
             )
-            return
+            return None
 
         risk = RiskAssessment(
             user_id=user_id,
@@ -138,6 +143,7 @@ class UserDataService:
                 risk.user_id,
                 assessment_type,
             )
+        return risk
 
     @staticmethod
     def _generate_physio_factors(
@@ -290,18 +296,139 @@ class UserDataService:
             # 仅覆盖“传给持久化的副本”，原始 result/API 响应的 null 不变。
             "risk_level": persistent_text_risk_level(result),
         }
+        # R01：与 /model/predict/text 同口径判定是否需要人工复核。
+        needs_review = bool(
+            result.get("requires_human_review")
+            or result.get("review_required")
+            or result.get("crisis_override")
+        )
         # M18 修复：内联 save_assessment_result 逻辑，避免 services 层反向依赖 API 层
         # M19 修复：将 commit 移到 save_assessment_result 之后，确保文本记录和风险评估在同一事务内提交
-        await self._save_assessment_result(
+        assessment = await self._save_assessment_result(
             risk_result, user_id, "text", {"text": content}
         )
+        # R01：第一步（文本 + 评估）先提交；复核任务作为第二步创建，
+        # 失败不回滚学生已提交的文本与评估记录。
         await self.db.commit()
+
+        review_required, review_task_id, review_priority, review_status = (
+            await self._create_text_review_task(
+                user_id=user_id,
+                result=result,
+                risk_result=risk_result,
+                assessment=assessment,
+                needs_review=needs_review,
+            )
+        )
 
         return {
             "entry_id": entry.id,
             "sentiment_score": entry.sentiment_score,
             "sentiment_label": entry.sentiment_label,
+            "review_required": review_required,
+            "review_task_id": review_task_id,
+            "review_priority": review_priority,
+            "review_status": review_status,
         }
+
+    @staticmethod
+    def _text_review_priority(
+        result: dict, risk_level: int
+    ) -> ReviewPriority:
+        """复核优先级映射（与 /model/predict/text 的 _create_review_task 同口径）。"""
+        if result.get("crisis_override"):
+            return ReviewPriority.CRISIS_REVIEW
+        if risk_level >= 3:
+            return ReviewPriority.HIGH_RISK_REVIEW
+        return ReviewPriority.NORMAL_REVIEW
+
+    async def _create_text_review_task(
+        self,
+        *,
+        user_id: int,
+        result: dict,
+        risk_result: dict,
+        assessment: RiskAssessment | None,
+        needs_review: bool,
+    ) -> tuple[bool, int | None, str | None, str]:
+        """文本自评的第二步：创建/合并人工复核任务。
+
+        返回 ``(review_required, review_task_id, review_priority, review_status)``。
+        ``review_status`` 取值见 R01 契约：created / merged / not_required / failed。
+
+        失败处理：只登记 ``review_task_create_failed`` 指标与错误日志，不向上
+        抛出、不回滚已提交的文本与评估（事务边界见 ``analyze_text``）。
+        """
+        if not needs_review:
+            return False, None, None, "not_required"
+        if assessment is None:
+            return True, None, None, "failed"
+
+        # risk_level 为空但需复核时保守下限取 1（持久化副本已由
+        # persistent_text_risk_level 保证非空，这里再兜一层防御）。
+        risk_level = int(risk_result.get("risk_level") or 1)
+
+        raw_score = risk_result.get("risk_score")
+        if raw_score is None:
+            raw_score = result.get("distress_score")
+        if raw_score is None and result.get("sentiment_score") is not None:
+            raw_score = float(result["sentiment_score"]) * 100
+
+        priority = self._text_review_priority(result, risk_level)
+        triggers = result.get("review_triggers") or result.get("review_reasons") or []
+        if not isinstance(triggers, list):
+            triggers = [str(triggers)]
+
+        review_task = None
+        failure: BaseException | None = None
+        review_status = "failed"
+        try:
+            risk_score = ensure_finite_score(
+                float(raw_score) if raw_score is not None else 0.0,
+                context="user_data_service.text_review.risk_score",
+            )
+            # review_tasks 有 0–100 CHECK；越界但有限的上游分数钳到合法区间。
+            risk_score = max(0.0, min(100.0, risk_score))
+            review_data = ReviewTaskCreate(
+                user_id=user_id,
+                risk_report_id=assessment.id,
+                risk_level=risk_level,
+                risk_score=risk_score,
+                review_triggers=[str(t) for t in triggers],
+                crisis_override=bool(result.get("crisis_override")),
+                priority=priority,
+            )
+            review_service = ReviewService(self.db)
+            review_task = await review_service.create_review_task(review_data)
+            review_status = review_service.last_creation_status
+        except Exception as exc:
+            failure = exc
+
+        # 指标与日志放在捕获之外：既保证失败可观测，也让“降级处理”本身
+        # 不依赖 except 块内的二次调用（异常对象原样带入日志）。
+        if failure is not None:
+            record_silent_degradation(
+                "services.user_data_service.review_task_create_failed"
+            )
+            logger.error(
+                "review_task_create_failed user_id=%s risk_level=%s: %s",
+                user_id,
+                risk_level,
+                failure,
+                exc_info=failure,
+            )
+            return True, None, None, "failed"
+
+        return (
+            True,
+            review_task.id if review_task is not None else None,
+            # 合并场景返回实际任务上的优先级（可能已被既有高危任务抬高），
+            # 不能只回传本次提交计算出的较低优先级。
+            review_task.priority
+            if review_task is not None
+            else priority.value,
+            review_status,
+        )
 
     async def record_physiological(self, user_id: int, payload: dict) -> int:
         allowed_fields = {

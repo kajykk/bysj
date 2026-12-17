@@ -755,17 +755,23 @@ python -m pytest --collect-only -q | Measure-Object -Line
 
 这一节是“诚实清单”。读懂它们，比多背几个模块名更有价值。
 
-### 10.1 融合优先级与文本端点口径不一致
+### 10.1 融合优先级与文本端点口径（R02 已统一）
 
-【代码如此】[fusion_priority_engine.py#L33-L34](../../backend/app/ml/fusion_priority_engine.py#L33-L34) 只看 `crisis_detected` 就升 4；[text_fusion.py#L80-L85](../../backend/app/core/model_engine/text_fusion.py#L80-L85) 要求 `critical_intent` 才允许 4。
+【已修复，2026-12】修复前：[fusion_priority_engine.py](../../backend/app/ml/fusion_priority_engine.py) 规则 1 只看 `crisis_detected` 就升 4；[text_fusion.py](../../backend/app/core/model_engine/text_fusion.py) 要求 `critical_intent` 才允许 4。后果是同一段“非 critical 危机”文本，文本端点给 3、融合端点给 4。
 
-后果：同一段“非 critical 危机”文本，文本端点给 3，融合端点给 4。对用户/咨询师而言是“同一个东西两个结论”。修复方向应统一到 `critical_intent` 门控，或在融合层显式说明“融合更保守”。
+现行口径（D1）：[fusion_priority_engine.py#L59-L80](../../backend/app/ml/fusion_priority_engine.py#L59-L80) 的规则 1 按 `critical_intent` 分流——
+
+- `critical_intent=True`：4 级、`crisis_override=True`、复核原因 `crisis_override`，分数下限 90；
+- `critical_intent=False`（含字段缺失且无需佐证）：封顶 3 级、`crisis_override=False`，复核原因追加 `crisis_low_confidence`，分数只抬到融合 high 档（62），不进入 critical 区间；
+- `critical_intent` 缺失时按 `requires_corroboration` 取反，与 [text_fusion.py#L106-L119](../../backend/app/core/model_engine/text_fusion.py#L106-L119) 一致；两者都缺失时保守取 False，不默认 True。
+
+融合响应与 `fusion_detail` 同时下发 `critical_intent` / `crisis_override` / `review_triggers`（[fusion.py#L180-L190](../../backend/app/core/model_engine/fusion.py#L180-L190)），不再出现“未 critical 却 override=True”。回归见 `tests/unit/test_r02_crisis_grading_alignment.py` 与 `tests/ml/test_fusion_priority_engine.py::TestRule1CriticalIntentMatrix`。
 
 ### 10.2 前端仍保留阈值副本
 
 【代码如此】后端注释明确说“前端不得再保留阈值副本”（[risk_thresholds.py#L55-L58](../../backend/app/core/risk_thresholds.py#L55-L58)），但前端 [riskFormatters.ts](../../frontend/src/utils/riskFormatters.ts) 仍有 `STRUCTURED_RISK_THRESHOLDS`。当前数值一致，但这是双副本：后端调阈值而前端没跟上时，会出现“分级正确、颜色错误”。
 
-根因之一是用户侧 `/user/data/collect` 不返回 `thresholds`，前端只能兜底。
+根因之一是用户侧 `/user/data/collect` 不返回 `thresholds`，前端只能兜底。【R03 已修复，2026-12】`assess_structured` 现在随响应下发 `thresholds`（mild/moderate/high/critical）与 `threshold_source`，正常、降级与字段缺失三条路径都有值且来源与实际分级一致（见 [risk_service_assessment.py](../../backend/app/services/risk_service_assessment.py) 的 `assess_structured`）。前端删除本地副本属于前端任务，不在本次后端范围。
 
 ### 10.3 开发态默认走启发式
 

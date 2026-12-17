@@ -5,12 +5,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import require_role
+from app.core.exceptions import ServiceException
 from app.core.openapi_responses import COMMON_ERROR_RESPONSES
 from app.core.response import ok
 from app.models.user import User
 from app.schemas.common import ApiResponse
 from app.schemas.warning import WarningSettingsUpdateRequest
-from app.services.warning_service import WarningService
+from app.services.warning_service import (
+    WarningService,
+    warning_settings_effectiveness,
+)
 
 router = APIRouter(prefix="/user", tags=["user-warning"])
 
@@ -112,16 +116,8 @@ async def get_warning_setting(
             "quiet_hours_end": (
                 setting.quiet_hours_end.isoformat() if setting.quiet_hours_end else None
             ),
-            "effective": {
-                "threshold_level": True,
-                "quiet_hours": False,
-                "notify_channels": False,
-            },
-            "not_effective_notice": (
-                "quiet_hours_start/quiet_hours_end 与 notify_channels 在当前版本"
-                "不参与预警分发（免打扰与渠道过滤未接线），仅存储与回显；"
-                "threshold_level 已生效。"
-            ),
+            # R05：生效状态由 warning_service 的唯一事实源派生（GET/PUT 同一份）。
+            **warning_settings_effectiveness(),
         }
     )
 
@@ -137,7 +133,30 @@ async def update_warning_setting(
 ) -> dict:
     service = WarningService(db)
     data = payload.model_dump()
+    # R05 / D3：非生效字段（notify_channels / quiet_hours_*）值非空时直接拒绝，
+    # 不写库、不写成功更新审计，只落一条"被拒绝"审计。此前这些字段能存能回显
+    # 但没有任何分发链路消费，等于让用户误以为免打扰/渠道过滤已生效。
+    rejected = await service.reject_non_effective_update(
+        current_user.id,
+        data,
+        request=request,
+        tenant_id=current_user.tenant_id,
+    )
+    if rejected:
+        raise ServiceException(
+            code="SETTING_NOT_EFFECTIVE",
+            message=(
+                "以下配置在当前版本不参与预警分发，已拒绝写入: "
+                + ", ".join(rejected)
+            ),
+            status_code=409,
+            details={
+                "not_effective": rejected,
+                **warning_settings_effectiveness(),
+            },
+        )
     await service.update_setting(
         current_user.id, data, request=request, tenant_id=current_user.tenant_id
     )
-    return ok({"message": "设置已更新"})
+    # R05：成功响应同样返回生效状态，不能只回"设置已更新"。
+    return ok({"message": "设置已更新", **warning_settings_effectiveness()})

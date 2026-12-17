@@ -6,7 +6,12 @@ from typing import TYPE_CHECKING
 from app.core.config import settings
 from app.core.degradation import record_silent_degradation
 from app.core.model_engine import model_engine
-from app.core.risk_thresholds import ensure_finite_score, get_threshold_by_modality
+from app.core.risk_thresholds import (
+    ensure_finite_score,
+    get_structured_threshold_source,
+    get_structured_thresholds,
+    get_threshold_by_modality,
+)
 from app.models.assessment import StructuredAssessment
 from app.models.risk import RiskAssessment
 from app.services.intervention_service import InterventionRecommendation
@@ -263,6 +268,19 @@ class AssessmentMixin:
 
         _schedule_warning_and_intervention(user_id, risk.id, result["risk_level"])
 
+        # R03：阈值随响应一同下发（单一事实源 risk_thresholds.py）。
+        # 正常/降级/缺字段三条路径都必须带这两个字段；来源以本次实际分级为准：
+        # 模型结果自带 thresholds/threshold_source 时原样透传，启发式兜底显式标 fallback。
+        fallback_used = bool(result.get("fallback_used")) or (
+            result.get("model_used") == "heuristic_fallback"
+        )
+        thresholds = result.get("thresholds")
+        if thresholds is None:
+            thresholds = get_structured_thresholds()
+        threshold_source = result.get("threshold_source")
+        if threshold_source is None:
+            threshold_source = get_structured_threshold_source(fallback=fallback_used)
+
         return {
             "assessment_id": assessment.id,
             "risk_score": result["risk_score"],
@@ -274,6 +292,8 @@ class AssessmentMixin:
             "warning_id": None,
             "intervention_level": intervention_level,
             "intervention_actions": intervention_actions,
+            "thresholds": thresholds,
+            "threshold_source": threshold_source,
         }
 
     @staticmethod

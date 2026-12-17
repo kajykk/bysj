@@ -321,6 +321,11 @@ class TestM12NotEffectiveDeclared:
     def test_update_warns_and_audits_not_effective(
         self, client, seeded_user_id, auth_headers, db_session, caplog
     ) -> None:
+        """R05 / D3：提交不生效字段必须 409 拒绝，并留下"被拒绝"审计。
+
+        改前（M12）：200 + 成功审计 + warning 日志，字段照存但不分发；
+        改后（R05）：不写库、不写成功审计，只记录拒绝审计与拒绝日志。
+        """
         res = client.put(
             "/api/v1/user/warning-settings",
             headers=auth_headers,
@@ -330,12 +335,13 @@ class TestM12NotEffectiveDeclared:
                 "notify_channels": {"in_app": True},
             },
         )
-        assert res.status_code == 200
+        assert res.status_code == 409
+        assert res.json()["error"]["code"] == "SETTING_NOT_EFFECTIVE"
 
         assert any(
-            "warning_setting.not_effective" in record.message
+            "warning_setting.rejected" in record.message
             for record in caplog.records
-        ), "设置了不生效字段却没有告警日志"
+        ), "拒绝了不生效字段却没有告警日志"
 
         async def _audit_detail():
             from app.models.admin import OperationLog
@@ -345,7 +351,8 @@ class TestM12NotEffectiveDeclared:
                     await db_session.execute(
                         select(OperationLog)
                         .where(
-                            OperationLog.action_type == "update_warning_setting"
+                            OperationLog.action_type
+                            == "update_warning_setting_rejected"
                         )
                         .order_by(OperationLog.id.desc())
                     )
@@ -356,7 +363,7 @@ class TestM12NotEffectiveDeclared:
             return row.detail if row else None
 
         detail_raw = self._run(_audit_detail())
-        assert detail_raw is not None
+        assert detail_raw is not None, "被拒绝的写入没有审计记录"
         detail = (
             json.loads(detail_raw) if isinstance(detail_raw, str) else detail_raw
         )
@@ -368,9 +375,14 @@ class TestM12NotEffectiveDeclared:
 
     def test_not_effective_registry_excludes_threshold_level(self) -> None:
         """登记表不得把已生效的 threshold_level 也算进去（否则声明失真）。"""
-        from app.services.warning_service import _NOT_EFFECTIVE_KEYS
+        from app.services.warning_service import (
+            _NOT_EFFECTIVE_KEYS,
+            EFFECTIVE_WARNING_SETTINGS,
+            NOT_EFFECTIVE_WARNING_SETTINGS,
+        )
 
-        assert "threshold_level" not in _NOT_EFFECTIVE_KEYS
+        assert EFFECTIVE_WARNING_SETTINGS == {"threshold_level"}
+        assert "threshold_level" not in NOT_EFFECTIVE_WARNING_SETTINGS
         assert _NOT_EFFECTIVE_KEYS == {
             "quiet_hours_start",
             "quiet_hours_end",
