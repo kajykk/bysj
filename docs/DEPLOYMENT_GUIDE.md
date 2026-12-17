@@ -388,28 +388,81 @@ python scripts/generate_sidecars.py --cleanup  # 清理无主文件产物侧的�
 
 ## 数据库迁移 (Alembic)
 
-### 自动迁移 (推荐)
+> **R10 起迁移链已重建**：`0001_baseline_schema` 是一次性静态基线，空库只跑
+> Alembic 就能建全表（不再依赖 `create_all`）。旧 22 条迁移已归档到
+> `backend/alembic/legacy_versions/`（只读、**不参与** `version_locations`），
+> 旧 head `s3b4c5d6e7f8` → 新基线 `0001_baseline_schema`。请按库的现状选择下面三条路径。
 
-`docker compose up` 启动时，`alembic_migrate` 服务会自动执行 `alembic upgrade head`，无需手动操作。
+### 路径 A：全新环境（空库）
 
-### 手动迁移
+`docker compose up` 启动时，`alembic_migrate` 服务执行 `python scripts/init_db.py`：
+空库直接 `alembic upgrade head` 建表并写版本号，随后引导默认租户、做索引漂移自检。
+**新库路径不再调用 `create_all`。**
+
+手动等价操作：
 
 ```bash
-# 进入 backend 容器
-docker compose exec backend bash
-
-# 生成新迁移 (开发环境)
-alembic revision --autogenerate -m "add xxx table"
-
-# 应用迁移
+cd backend
 alembic upgrade head
+alembic current          # 应输出 0001_baseline_schema (head)
+alembic heads            # 与 current 一致
+alembic check            # 应输出 No new upgrade operations detected.
+python scripts/init_db.py  # 幂等：升级 + 默认租户 + 期望索引自检
+```
 
-# 回滚一个版本
-alembic downgrade -1
+空库验收口径：`alembic upgrade head` 退出码 0；`current` 与 `heads` 一致；
+39 张业务表 + `alembic_version`；`uq_canary_records_single_running` 等部分唯一索引存在。
 
-# 查看当前版本
+### 路径 B：已有旧库（`alembic_version.version_num = s3b4c5d6e7f8`）
+
+旧 revision 已归档，stamp 之前**任何** alembic 命令都会报
+`Can't locate revision identified by 's3b4c5d6e7f8'`（预期行为）。
+
+```bash
+cd backend
+
+# 1) 备份（必须；stamp 只改版本号，但后续升级无法用 downgrade 回退）
+pg_dump -Fc "$DATABASE_URL" > backup_before_stamp_$(date +%Y%m%d%H%M).dump
+
+# 2) 只读校验：表集合 / 关键列 / 可空性 / 索引名 vs 基线快照
+python scripts/stamp_baseline.py --dry-run
+
+# 3) 正式 stamp：只改写 alembic_version（--purge 只清版本行）
+python scripts/stamp_baseline.py
+
+# 4) 继续升级并复核
+alembic current          # 0001_baseline_schema (head)
+alembic check            # 无新增 upgrade 操作
+alembic upgrade head
+python scripts/init_db.py
+```
+
+- 校验不通过（缺表 / 缺列 / 基线 NOT NULL 但库可空）时脚本**拒绝 stamp**，
+  以退出码 2 输出差异，不会改动任何数据；多余表、多余列、缺失索引仅告警
+  （历史存量漂移由 `init_db.py` 的索引自检继续跟踪）。
+- `python scripts/init_db.py` 检测到旧 head 时会以退出码 2 给出同样的指引，
+  **不会自动 stamp** —— 自动改版本号会让未经校验的库被当成基线。
+- 映射表：`backend/alembic/legacy_versions/README.md`。
+
+### 路径 C：历史库（有表但无 `alembic_version`）
+
+R10 之前 `create_all` 建表但从未写版本号的库，`init_db.py` 会走显式兜底：
+日志出现 `[LEGACY FALLBACK]` → `create_all` 补建缺失表 → `alembic stamp head`。
+该路径只补缺失表、不改既有表结构；跑完后按路径 A 的 `alembic check` 复核，
+结构有漂移时按备份恢复或人工补结构。
+
+### 手动生成新迁移（开发环境）
+
+```bash
+cd backend
+alembic revision --autogenerate -m "add xxx table"
+alembic upgrade head
 alembic current
 ```
+
+> 基线 `0001_baseline_schema` 是一次性快照，**禁止重新生成或修改**；
+> 所有 schema 变更都追加新迁移。自定义 `TypeDecorator` 由 `env.py` 的
+> `render_item` 展开为底层类型，迁移文件不得 `import app.*`。
 
 ### 关键表结构 (v1.39)
 
@@ -770,13 +823,30 @@ docker compose up -d
 
 ### 数据库回滚
 
-```bash
-# 回滚一个 Alembic 版本
-docker compose exec backend alembic downgrade -1
+**生产回滚一律使用备份恢复**，不要用 `alembic downgrade base`（基线 downgrade
+会逐张删表，等于删库；`downgrade -1` 只适合刚上线且确认无写入的新迁移）。
 
-# 回滚到指定版本
-docker compose exec backend alembic downgrade <revision_id>
+```bash
+# 1) 停后端写入（保留 postgres）
+docker compose stop backend celery_worker celery_beat
+
+# 2) 用升级前的逻辑备份恢复（与备份文件名对应）
+docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  --clean --if-exists < backup_before_stamp_YYYYMMDDHHMM.dump
+
+# 3) 校验版本与数据
+docker compose exec backend alembic current
+docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT count(*) FROM users;"
+
+# 4) 恢复旧版本应用镜像后再启动
+docker compose up -d
 ```
+
+- 空库 / CI 才使用 `alembic downgrade base` 验证可逆性（`upgrade → downgrade →
+  upgrade` 回环），它不适用于生产数据。
+- 旧库 stamp 之后若要退回旧版本应用：镜像回退 + 备份恢复必须成对执行，
+  仅回退镜像会因 `alembic_version = 0001_baseline_schema` 与旧代码不匹配而报错。
 
 ### 金丝雀发布回滚
 

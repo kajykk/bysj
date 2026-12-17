@@ -1,9 +1,16 @@
 """数据库初始化脚本 (全新部署 / 旧库升级).
 
-行为 (H-AUDIT-01 修复):
-- 全新空库: Base.metadata.create_all() 创建全部表 + alembic stamp head 标记迁移基线
-- 已存在数据的库: 执行 alembic upgrade head 应用所有未应用迁移,
-  避免 stamp head 把未应用的迁移静默标记为已应用导致 schema 漂移
+行为 (R10 起，迁移链已重建为一次性静态基线 ``0001_baseline_schema``):
+- **全新空库**: 直接 ``alembic upgrade head`` 建表并写版本号，迁移链自证；
+  ``create_all`` 不再是新库路径。
+- **旧库（含 alembic_version = 旧 head）**: ``alembic upgrade head`` 会因旧
+  revision 已归档而报 ``Can't locate revision``。此时必须**先手工**执行
+  ``python scripts/stamp_baseline.py`` 完成「旧 head → 新基线」映射；
+  本脚本检测到旧 head 时会给出提示并以非零码退出，绝不自动 stamp
+  （自动改版本号会让未经校验的库被当作基线）。
+- **历史库兜底（无 alembic_version）**: 保留 ``create_all`` + ``alembic stamp
+  head``，日志显式标记 ``[LEGACY FALLBACK]``；这是 R10 之前部署方式的遗留库，
+  新库不应再走此路径。
 
 迁移后追加「期望索引存在性自检」(只读):
 - 逐个检查 EXPECTED_INDEXES 是否存在于目标库, 缺失时打印告警与补建 SQL;
@@ -33,6 +40,11 @@ from sqlalchemy import text
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
+
+#: R10 新基线 revision（与 alembic/versions/0001_baseline_schema.py 一致）。
+BASELINE_REVISION = "0001_baseline_schema"
+#: 旧链末端 revision（已归档到 alembic/legacy_versions/，不参与 version_locations）。
+LEGACY_HEADS: tuple[str, ...] = ("s3b4c5d6e7f8",)
 
 
 @dataclass(frozen=True)
@@ -136,10 +148,36 @@ async def db_has_tables() -> bool:
         return bool(row.scalar())
 
 
+async def read_alembic_versions() -> list[str] | None:
+    """读取 alembic_version（只读）；表不存在时返回 None.
+
+    R10: 新库/旧库的路径选择完全取决于此值 —— 空版本 = 全新库走 Alembic；
+    旧 head = 必须先 stamp_baseline.py；无该表 = 历史 create_all 库走兜底。
+    """
+    from app.core.database import engine
+
+    async with engine.connect() as conn:
+        if engine.dialect.name == "postgresql":
+            row = await conn.execute(
+                text("SELECT to_regclass('public.alembic_version') IS NOT NULL")
+            )
+        else:
+            row = await conn.execute(
+                text(
+                    "SELECT COUNT(*) > 0 FROM sqlite_master "
+                    "WHERE type = 'table' AND name = 'alembic_version'"
+                )
+            )
+        if not bool(row.scalar()):
+            return None
+        rows = await conn.execute(text("SELECT version_num FROM alembic_version"))
+        return [str(row[0]) for row in rows.fetchall() if row[0] is not None]
+
+
 def run_alembic(args: list[str]) -> None:
     """运行 alembic 子命令, 失败时退出."""
     result = subprocess.run(
-        ["alembic", *args],
+        [sys.executable, "-m", "alembic", *args],
         capture_output=True,
         text=True,
         cwd=BACKEND_ROOT,
@@ -149,6 +187,25 @@ def run_alembic(args: list[str]) -> None:
     else:
         print(f"[ERROR] alembic {' '.join(args)} 失败: {result.stderr}", file=sys.stderr)
         sys.exit(result.returncode)
+
+
+def abort_on_legacy_head(version: str) -> None:
+    """旧 head 库在 stamp 之前不能继续升级：给出可执行指引并退出.
+
+    不自动 stamp 的原因：自动改写版本号会让「结构未经校验」的库被当作新基线，
+    后续所有迁移都建立在错误假设上。校验必须是显式、可审计的一步。
+    """
+    print(
+        f"[ERROR] 检测到旧迁移版本 {version}（已归档，不再参与 version_locations）。\n"
+        "        请先完成基线对齐（只读校验 + stamp，不改数据）：\n"
+        "          1) 备份: pg_dump -Fc \"$DATABASE_URL\" > before_stamp.dump\n"
+        "          2) 只读校验: python scripts/stamp_baseline.py --dry-run\n"
+        "          3) 正式 stamp: python scripts/stamp_baseline.py\n"
+        "          4) 再执行: python scripts/init_db.py\n"
+        "        映射表见 backend/alembic/legacy_versions/README.md。",
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 
 async def _fetch_existing_index_names(conn, *, dialect_name: str | None = None) -> set[str]:
@@ -246,27 +303,54 @@ async def check_index_drift(
 
 
 async def init_database(*, repair_drift: bool = False) -> None:
-    """初始化数据库 (新库建表+标记, 旧库升级, 迁移后索引自检)."""
-    from app.models import Base  # noqa: F401
+    """初始化数据库 (新库建表+标记, 旧库升级, 迁移后索引自检).
+
+    三条路径 (R10):
+    1. 全新空库 → ``alembic upgrade head``（不再 create_all，迁移链自证）；
+    2. 已有版本号 → ``alembic upgrade head``；旧 head 直接拒绝并提示 stamp；
+    3. 有表但无 alembic_version → 历史 create_all 库，显式 legacy fallback。
+    """
     from app.core.database import engine
 
-    if await db_has_tables():
-        print("[INFO] 检测到已存在的数据库, 执行 alembic upgrade head 应用未应用迁移...")
-        run_alembic(["upgrade", "head"])
-        async with engine.begin() as conn:
-            await conn.run_sync(ensure_default_tenant)
-    else:
-        # 全新空库: 从 SQLAlchemy 模型创建全部表
+    has_tables = await db_has_tables()
+    versions = await read_alembic_versions()
+
+    if versions is None and has_tables:
+        # R10 之前的历史库：表由 create_all 建、版本号可能从未写入。
+        from app.models import Base  # noqa: PLC0415
+
+        print(
+            "[LEGACY FALLBACK] 检测到「有表但无 alembic_version」的历史库，"
+            "回退到 create_all + alembic stamp head。新库不应走此路径。"
+        )
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
-        print("[OK] 所有表已从 SQLAlchemy 模型创建")
-
-        # 标记所有迁移为已应用 (仅对刚创建的全新 schema 正确)
+        print(
+            "[WARN] [LEGACY FALLBACK] create_all 只补建缺失表，"
+            "不会修改既有表结构；结构漂移请按部署文档人工处理。"
+        )
         run_alembic(["stamp", "head"])
+    elif versions is None:
+        # 全新空库：由基线迁移建表并写版本号。
+        print("[INFO] 全新空库：执行 alembic upgrade head 建表 ...")
+        run_alembic(["upgrade", "head"])
+    else:
+        if len(versions) > 1:
+            print(
+                f"[ERROR] alembic_version 存在多条记录（多 head）: {versions}；"
+                "请先人工确认分支状态。",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+        current = versions[0]
+        if current in LEGACY_HEADS:
+            abort_on_legacy_head(current)
+        print(f"[INFO] 检测到已存在的数据库 (revision={current})，执行 alembic upgrade head ...")
+        run_alembic(["upgrade", "head"])
 
-        # 引导默认租户, 否则 users.tenant_id 外键违反导致注册 409
-        async with engine.begin() as conn:
-            await conn.run_sync(ensure_default_tenant)
+    # 引导默认租户, 否则 users.tenant_id 外键违反导致注册 409
+    async with engine.begin() as conn:
+        await conn.run_sync(ensure_default_tenant)
 
     # 迁移后自检: 默认只读；补建 DDL 只在 --repair-drift 下执行。
     await check_index_drift(repair_drift=repair_drift)

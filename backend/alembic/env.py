@@ -4,9 +4,10 @@ import logging
 from logging.config import fileConfig
 from urllib.parse import urlparse, urlunparse
 
-from alembic import context
+import sqlalchemy as sa
 from sqlalchemy import engine_from_config, pool
 
+from alembic import context
 from app.core.config import settings
 from app.models import Base
 
@@ -53,6 +54,25 @@ logger.info("Alembic using database URL: %s", _mask_db_url(sync_db_url))
 
 target_metadata = Base.metadata
 
+# R10: target_metadata 仅供 ``revision --autogenerate`` 与 ``alembic check`` 比对使用。
+# 迁移文件本身（尤其 0001_baseline_schema）**不得** import app.*：一旦迁移依赖 ORM
+# 定义，模型演进就会让已发布基线的语义随时间漂移，空库重建结果不再可复现。
+
+
+def render_item(type_: str, obj: object, autogen_context: object) -> str | bool:
+    """把自定义 ``TypeDecorator`` 渲染为其底层实现类型.
+
+    R10 背景：``EncryptedString`` 这类自定义类型会被 autogenerate 渲染成
+    ``app.core.pii_crypto.EncryptedString(length=257)``，但**不会**生成对应
+    import 语句，迁移执行时直接 ``NameError``（2026-12-18 实测）。统一降级为
+    ``impl`` 类型（``String`` → ``VARCHAR``），与数据库实际列类型一致。
+
+    返回 ``False`` 表示交回 Alembic 默认渲染。
+    """
+    if type_ == "type" and isinstance(obj, sa.types.TypeDecorator):
+        return f"sa.{obj.impl!r}"
+    return False
+
 
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
@@ -61,6 +81,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        render_item=render_item,
     )
 
     with context.begin_transaction():
@@ -75,7 +96,11 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            render_item=render_item,
+        )
 
         with context.begin_transaction():
             context.run_migrations()

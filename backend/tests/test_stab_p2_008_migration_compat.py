@@ -23,6 +23,8 @@ REPO_ROOT = BACKEND_ROOT.parent
 ALEMBIC_INI = BACKEND_ROOT / "alembic.ini"
 ALEMBIC_DIR = BACKEND_ROOT / "alembic"
 VERSIONS_DIR = ALEMBIC_DIR / "versions"
+LEGACY_VERSIONS_DIR = ALEMBIC_DIR / "legacy_versions"
+BASELINE_MIGRATION = VERSIONS_DIR / "0001_baseline_schema.py"
 ENV_PY = ALEMBIC_DIR / "env.py"
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "migration-tests.yml"
 COMPAT_SCRIPT = REPO_ROOT / "scripts" / "test_migration_compat.py"
@@ -305,6 +307,96 @@ class TestMigrationChain:
         )
 
 
+class TestR10BaselineSelfProof:
+    """R10: 基线必须自证 —— 空库只靠 Alembic 就能建全表.
+
+    背景: 旧链首条 ``eab25055097a`` 的 ``upgrade()`` 是 ``pass``，空库执行
+    ``alembic upgrade head`` 不建表（断在 ``5f2c9d3a1b7e`` 的 users 外键）。
+    这些用例把「基线必须真实建表、不得依赖 ORM、旧链不得回流」钉成闸门。
+    """
+
+    #: 基线快照的业务表数量（2026-12-18 固化的 39 张；新增表应走新迁移，
+    #: 不得改基线 —— 若此值变化说明基线被重新生成，必须走评审）。
+    EXPECTED_BASELINE_TABLES = 39
+
+    def _content(self) -> str:
+        return BASELINE_MIGRATION.read_text(encoding="utf-8")
+
+    def test_baseline_file_exists(self):
+        """一次性静态基线文件存在."""
+        assert BASELINE_MIGRATION.exists(), f"missing baseline: {BASELINE_MIGRATION}"
+
+    def test_baseline_creates_all_tables(self):
+        """upgrade() 真的建表（不是 pass 占位）."""
+        content = self._content()
+        assert content.count("op.create_table(") == self.EXPECTED_BASELINE_TABLES, (
+            "基线 create_table 数量与固化快照不一致；新增表必须另写迁移，"
+            "禁止重新生成基线"
+        )
+
+    def test_baseline_has_critical_tables(self):
+        """关键业务表都在基线里（防止截断式生成）."""
+        content = self._content()
+        for table in (
+            "users",
+            "tenants",
+            "risk_assessments",
+            "warning_notifications",
+            "review_tasks",
+            "crisis_events",
+            "canary_records",
+            "refresh_token_sessions",
+        ):
+            assert f"op.create_table('{table}'" in content, (
+                f"baseline missing critical table: {table}"
+            )
+
+    def test_baseline_declares_partial_unique_indexes(self):
+        """部分唯一索引必须固化在基线（不能只存在于旧迁移）."""
+        content = self._content()
+        for index in (
+            "uq_risk_assessments_latest",
+            "uq_warning_notifications_assessment",
+            "uq_canary_records_single_running",
+        ):
+            assert index in content, f"baseline missing partial unique index: {index}"
+
+    def test_baseline_does_not_import_app(self):
+        """迁移运行时不得 import app.*（否则模型演进会让基线漂移）."""
+        tree = ast.parse(self._content())
+        imported: list[str] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.append(node.module)
+        offenders = [m for m in imported if m == "app" or m.startswith("app.")]
+        assert not offenders, f"baseline imports ORM modules: {offenders}"
+
+    def test_legacy_versions_not_in_version_locations(self):
+        """归档目录不得进入 version_locations（否则旧链回流成第二 base）."""
+        ini = ALEMBIC_INI.read_text(encoding="utf-8")
+        assert "legacy_versions" not in ini, (
+            "alembic.ini 不得把 legacy_versions 加入 version_locations"
+        )
+
+    def test_legacy_archive_is_complete_and_mapped(self):
+        """旧 22 条迁移完整归档，且 README 记录旧 head → 新基线映射."""
+        files = sorted(LEGACY_VERSIONS_DIR.glob("*.py"))
+        assert len(files) == 22, f"legacy archive expected 22 migrations, got {len(files)}"
+        readme = LEGACY_VERSIONS_DIR / "README.md"
+        assert readme.exists(), "legacy archive must document the mapping"
+        content = readme.read_text(encoding="utf-8")
+        assert "s3b4c5d6e7f8" in content
+        assert "0001_baseline_schema" in content
+
+    def test_single_head_in_versions_dir(self):
+        """version_locations 内只有一个 head（基线）。"""
+        revisions = TestMigrationChain._parse_revisions()
+        assert len(revisions) == 1, f"expected single baseline revision, got {revisions}"
+        assert "0001_baseline_schema" in revisions
+
+
 # 根 scripts/ 目录整体 gitignored, CI 检出不含该脚本 (仅本地开发/手工运维使用).
 # 缺失时跳过整个脚本测试类, 避免 CI 环境 FileNotFoundError.
 skip_if_script_missing = pytest.mark.skipif(
@@ -405,15 +497,16 @@ class TestEndToEndMigrationCompat:
 
     策略:
     - **PostgreSQL 环境 (CI)**: 跑完整 upgrade head → downgrade base → upgrade head.
-    - **SQLite 环境 (本地)**: 只跑前 2 个迁移 (eab25055097a + 5f2c9d3a1b7e),
-      因为第 3 个迁移 b1a7c0d9f4e8 使用 ``op.create_check_constraint`` 而 SQLite
-      不支持 ALTER TABLE ADD CONSTRAINT (需 batch mode, 改动生产代码风险大).
-      SQLite 环境的完整端到端测试由 CI workflow 在 PostgreSQL 上执行
-      (``scripts/test_migration_compat.py``).
+    - **SQLite 环境 (本地)**: R10 起链上只有静态基线 ``0001_baseline_schema``,
+      全部 DDL 都是 ``create_table`` / ``create_index``（无 ALTER TABLE ADD
+      CONSTRAINT），因此 SQLite 与 PG 同跑 full head；``SQLITE_COMPATIBLE_REVISION``
+      仍显式锚定 SQLite 可执行边界，避免将来新增 PG-only 迁移时静默失败。
+      旧链（含 ``b1a7c0d9f4e8`` 的 ``create_check_constraint``）已归档到
+      ``alembic/legacy_versions/``，不再进入空库路径。
     """
 
-    # SQLite 可执行的最后一个迁移 (第 2 个, 不依赖 ALTER CONSTRAINT)
-    SQLITE_COMPATIBLE_REVISION = "5f2c9d3a1b7e"
+    # SQLite 可执行的最后一个迁移（R10 基线）
+    SQLITE_COMPATIBLE_REVISION = "0001_baseline_schema"
 
     @pytest.fixture
     def temp_db_url(self, tmp_path):
@@ -574,13 +667,16 @@ class TestEndToEndMigrationCompat:
         assert len(cur_result.stdout.strip()) > 0 or "head" in cur_result.stdout
 
     def test_sqlite_constraint_limitation_documented(self, is_postgres_env):
-        """SQLite 不支持 ALTER CONSTRAINT, 此限制应在测试中显式记录.
+        """SQLite 的 ALTER CONSTRAINT 限制仍被显式记录.
 
-        本测试验证: 我们已经识别 SQLite 的限制 (b1a7c0d9f4e8 迁移使用
-        op.create_check_constraint), 并通过 SQLITE_COMPATIBLE_REVISION 截断
-        SQLite 测试范围. 完整端到端测试由 CI 在 PostgreSQL 上执行.
+        历史: 旧迁移 ``b1a7c0d9f4e8`` 使用 ``op.create_check_constraint``，
+        SQLite 不支持 ALTER TABLE ADD CONSTRAINT，故旧链在 SQLite 上只能截断
+        执行。R10 后该迁移已归档，链上只剩静态基线（全部是 create_table /
+        create_index），SQLite 可跑 full head；``SQLITE_COMPATIBLE_REVISION``
+        继续锚定「SQLite 可执行的最后一条 revision」，将来若新增 PG-only 迁移，
+        这里会立刻暴露需要重新划定边界。
         """
-        # 验证截断 revision 是第 2 个迁移 (不是 head)
+        # 常量必须指向链上真实存在的 revision（当前即基线）
         if not is_postgres_env:
             assert self.SQLITE_COMPATIBLE_REVISION != "head"
             # 验证 SQLITE_COMPATIBLE_REVISION 确实存在

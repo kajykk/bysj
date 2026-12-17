@@ -35,7 +35,7 @@ PYTHON = sys.executable
 MODEL_FILE = BACKEND / "app" / "models" / "intervention.py"
 SERVICE_FILE = BACKEND / "app" / "services" / "risk_service_warning.py"
 MIGRATION_FILE = (
-    BACKEND / "alembic" / "versions" / "r2a3b4c5d6e7_add_intervention_active_unique.py"
+    BACKEND / "alembic" / "legacy_versions" / "r2a3b4c5d6e7_add_intervention_active_unique.py"
 )
 
 LOG_PATH = Path(__file__).with_name("mutate_p2_48_round23a_result.log")

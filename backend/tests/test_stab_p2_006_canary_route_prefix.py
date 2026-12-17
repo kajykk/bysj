@@ -69,7 +69,7 @@ class TestMigrationFile:
             os.path.dirname(__file__),
             "..",
             "alembic",
-            "versions",
+            "legacy_versions",
             "k2a7b8c9d0e1_add_canary_route_prefix.py",
         )
         assert os.path.exists(path)
@@ -83,7 +83,7 @@ class TestMigrationFile:
             os.path.dirname(__file__),
             "..",
             "alembic",
-            "versions",
+            "legacy_versions",
             "k2a7b8c9d0e1_add_canary_route_prefix.py",
         )
         spec = importlib.util.spec_from_file_location("migration", path)
@@ -100,7 +100,7 @@ class TestMigrationFile:
             os.path.dirname(__file__),
             "..",
             "alembic",
-            "versions",
+            "legacy_versions",
             "k2a7b8c9d0e1_add_canary_route_prefix.py",
         )
         with open(path, "r", encoding="utf-8") as f:
@@ -117,7 +117,7 @@ class TestMigrationFile:
             os.path.dirname(__file__),
             "..",
             "alembic",
-            "versions",
+            "legacy_versions",
             "k2a7b8c9d0e1_add_canary_route_prefix.py",
         )
         with open(path, "r", encoding="utf-8") as f:
@@ -133,7 +133,7 @@ class TestMigrationFile:
             os.path.dirname(__file__),
             "..",
             "alembic",
-            "versions",
+            "legacy_versions",
             "k2a7b8c9d0e1_add_canary_route_prefix.py",
         )
         with open(path, "r", encoding="utf-8") as f:

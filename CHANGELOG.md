@@ -10,6 +10,21 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+
+### 2026-12-18 · R10：Alembic 空库基线重建与回放闸门
+
+- **一次性基线**：新增 `backend/alembic/versions/0001_baseline_schema.py`（39 张业务表、全部命名 CheckConstraint、部分唯一索引与表达式索引），由 `Base.metadata` autogenerate 后人工固定。迁移文件不 `import app.*`：`EncryptedString` 展开为等价 `sa.String(length=...)`；`server_default` 统一为 `CURRENT_TIMESTAMP`（autogenerate 原样产出的 `now()` 在 SQLite 上无此函数，插入即报 `unknown function: now()`，本地实测）。空库 `alembic upgrade head` 退出码 0，`alembic current` 与 `heads` 一致，`alembic check` 无新增操作。
+- **旧链归档**：旧 22 条迁移用 `git mv` 移至 `backend/alembic/legacy_versions/`，**不加入** `version_locations`；README 记录旧 head `s3b4c5d6e7f8` → 新基线 `0001_baseline_schema` 映射与 22 条 revision 清单。
+- **旧库 stamp**：新增 `backend/scripts/stamp_baseline.py`。用基线迁移文件 AST 快照做只读比对（表集合 / 关键列 / 可空性 / 索引名），缺表、缺列、基线 NOT NULL 而库可空 → 拒绝 stamp（退出码 2）并输出差异；通过后执行 `alembic stamp --purge 0001_baseline_schema`（普通 `stamp` 会先解析当前版本并因旧 revision 不在 map 中失败，实测），只改写 `alembic_version`。
+- **init_db 三路径**：空库改为 `alembic upgrade head`（新库不再 `create_all`）；检测到旧 head 时退出码 2 并给出 stamp 指引，**不自动 stamp**；「有表但无 `alembic_version`」保留 `create_all + alembic stamp head` 并以 `[LEGACY FALLBACK]` 显式标注。
+- **env.py**：新增 `render_item`，把自定义 `TypeDecorator` 渲染为底层实现类型，避免后续 autogenerate 产出无 import 的 `app.*` 类型引用。
+- **CI**：`migration-tests.yml` 新增 PostgreSQL 15 job —— 空库 upgrade/current/heads/check、表与索引结构断言、`init_db.py` 自检、旧 head 库拒绝 `init_db` 自动升级、`stamp_baseline --dry-run`、结构漂移拒绝（退出码 2）、正式 stamp 后版本与业务行数不变。
+- **测试**：`test_stab_p2_008_migration_compat.py` 的 SQLite 边界常量改为 `0001_baseline_schema`，新增 8 条基线自证用例（建表数、关键表、部分唯一索引、禁 `import app`、归档完整、单一 head）；4 个硬编码旧迁移路径的既有测试改为指向 `legacy_versions/`，断言未删除、未放宽。
+- **文档**：`docs/DEPLOYMENT_GUIDE.md` 的「数据库迁移」重写为新库 / 旧库 / 回滚三条路径（生产回滚=备份恢复，`downgrade base` 仅用于空库与 CI）；`docs/onboarding/BYSJ_WALKTHROUGH.md` §7.4 同步新的 `init_db` 语义与自测问题。
+- **实测**：受影响测试文件 132 passed / 7 skipped（skip 均为根 `scripts/` 未入库的既有用例）；本机 PostgreSQL 19.0 内核（PGlite，真实 wire 协议）验证空库 upgrade/check/downgrade/upgrade 回环、旧库 dry-run/拒绝漂移/stamp/行数不变；SQLite 验证 `init_db.py` 三条路径与 `alembic check`。
+- **未验证/限制**：本机无 PostgreSQL 15 与 Docker，PG15 由新增 CI job 覆盖但尚未实跑；PG 上 `init_db.py` 全流程因 PGlite 单连接限制未跑通（同逻辑改用 SQLite 验证）；`/health` 本地启动返回 200 且 `database=ok`，但 `model_artifacts=degraded`（环境缺 6 个生产制品，非迁移问题）；生产备份恢复演练未执行。
+
+
 ### 2026-12-18 · P1：最近登录写入、GDPR 最后管理员保护、Excel 异步导出、管理端能力核对
 
 - **R06 账号最近登录**：`AuthService.login` 在密码、`status=active`、租户未暂停三项校验全部通过后，用显式 `UPDATE users SET last_login_at=...`（naive UTC，与 `created_at/updated_at` 同口径）写入，并与 `RefreshTokenSession` 同事务提交；登录响应结构不变。密码错误、用户不存在、账号禁用、租户暂停、refresh 轮换均不写。管理员账号列表既有的 `last_login_at` 字段自此有真实数据。新增 `backend/tests/api/test_auth_last_login.py`（7 例，含正向/反向/refresh/管理员列表可见性）。
@@ -20,6 +35,7 @@
 - **改动前/改动后同口径证据**：把源码改动 stash 回基线 `def1c84`、保留新增测试后运行 → `test_auth_last_login.py` 3 例失败（`last_login_at is None`）、`test_gdpr_last_admin.py` 2 例失败（最后管理员自删返回 **200** 并完成匿名化；串行第二事务未抛 `ServiceError`）、`TestExcelAsyncQueue` 10 例整类 skip；应用改动后同一批测试 **27 passed / 1 skipped**，`TestExcelAsyncQueue` **10 passed**。
 - **实测**：目标回归集 `tests/api/test_auth_last_login.py`、`test_gdpr_last_admin.py`、`test_reports_api_extended.py`、`test_content_governance_api.py`、`test_ops_dashboard_api.py`、`test_admin_gdpr.py`、`test_account_lifecycle.py`、`tests/test_gdpr_pii.py`、`tests/services/test_gdpr_service.py`、`tests/services/test_excel_export_service.py` 共 **176 passed / 1 skipped**（skip 为需 `BYSJ_POSTGRES_URL` 的并发用例）；`tests/api` 全目录 **569 passed / 49 skipped / 0 failed**；`tests/gates` **228 passed / 5 failed**，与改动前基线（同为 228 passed / 5 failed）逐条一致；改动文件 ruff 0 error。
 - **未验证/限制**：PostgreSQL 双会话并发的 GDPR 用例需 `BYSJ_POSTGRES_URL`，本机无 PG 实例未执行（SQLite 串行用例已通过）；`tests/contract/` 未在本机运行（缺 schemathesis 与 Redis 环境），仅同步了 OpenAPI 快照；`tests/gates` 的 5 个失败为基线存量：3 个因本机缺 torch/asyncpg 等运行时依赖，2 个为 #34/#35 审计文档计数棘轮（基线 HEAD `def1c84` 即红，本次未放宽断言、未改审计数字；本次新增 3 个后台降级 handler 使 #35 的 X +2 / V +1、#34 的 HTTPException 由 227 变 231，均已在代码注释与本条目说明）。Excel 异步任务仍为进程内存储，多实例需 Redis/对象存储。
+
 ### 2026-12-17 · M1 P0：危机分级口径统一 + 文本复核闭环 + 阈值下发 + 设置真实性 + 实验端点 403
 
 - **R02 文本/融合危机分级统一**：`FusionPriorityEngine.apply_priority_rules` 规则 1 改为按 `critical_intent` 分流——明确危机（含时间/计划/手段/意图）才允许 4 级且 `crisis_override=True`、分数下限 90；非明确危机封顶 3 级、`crisis_override=False`、复核原因追加 `crisis_low_confidence`，分数只抬到融合 high 档（62）不进入 critical 区间；`critical_intent` 缺失时按 `requires_corroboration` 取反，两者都缺失保守取 False。文本端点顶层补充 `critical_intent` / `requires_corroboration`，融合响应与 `fusion_detail` 同步下发 `critical_intent` / `crisis_override` / `review_triggers`，消除“未 critical 却 override=True”。
@@ -30,6 +46,7 @@
 - **测试证据**：同口径基线 9 个文件（融合优先级、文本融合、用户数据 API/服务、预警设置 API、ROUND_19 闸门、复核服务、复核原因）改前 165 passed / 2 skipped → 改后 177 passed / 2 skipped；新增专用用例 22 passed（R02 分级矩阵与端点对齐、R01 复核闭环、R04 403 矩阵）；受影响回归集 276 passed / 7 skipped。目录级全量：`tests/ml + tests/unit + tests/services + tests/api` 2362 passed / 70 skipped / 6 failed（6 例均为本地最小依赖环境缺 `torch`/`transformers` 的既有实验评估/训练用例，与本次改动无关）；`tests/tasks + tests/expected_risk + tests/integration` 223 passed；相关根级测试（租户闸门、契约聚合、审计、import-linter、非有限值、融合 fire-and-forget、v1.28 回归、SSOT）223 passed（import-linter 4 contracts kept）；`tests/gates` 229 passed / 4 failed（4 例在基线 `def1c84` 独立 worktree 复跑同样失败：桶计数/审计文档既有漂移、缺 torch 的 safe_pickle 探针、batch36 运行期用例）。
 - **文档**：更新 `docs/onboarding/BYSJ_WALKTHROUGH.md` §10.1（修复状态与现行口径）与 §10.2（collect 已下发阈值，前端副本待前端处理）；OpenAPI 快照经脚本重导出后无差异（响应仍为通用 `ApiResponse`，未新增 schema）。
 - **未验证/限制**：R02 仅统一分级口径，未改危机关键词库、文本概率阈值与 `critical_intent` 识别算法；R01 只创建人工复核任务，不新增预警分发；R03 未删除前端并行的 `/model/predict/tabular` 调用；R05 未接线邮件/短信渠道与免打扰分发；PostgreSQL advisory lock 路径与真实 Redis 多节点未在本环境复跑（SQLite 单测覆盖）；非有限风险分仍沿用既有持久化行为，仅在复核任务创建处拒绝写入 NaN/Inf。
+
 
 ### 2026-12-06 · 管理员账号生命周期与临时密码闭环
 
