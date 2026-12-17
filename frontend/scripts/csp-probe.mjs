@@ -69,7 +69,6 @@ const PROFILES = [
       '/user/content',
       '/user/intervention',
       '/user/settings',
-      '/user/model-training',
     ],
   },
   {
@@ -83,6 +82,7 @@ const PROFILES = [
       '/admin/reports',
       '/admin/observability',
       '/admin/monitoring',
+      '/admin/model-training',
       '/admin/canary',
       '/admin/settings',
     ],

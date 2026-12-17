@@ -162,7 +162,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { userApi } from '@/api/userApi'
 import { modelApi, type TextPredictModelResult } from '@/api/modelApi'
-import type { TextAnalyzeResult } from '@/api/userRiskApi'
+import type { TextAnalyzeResult, TextReviewStatus } from '@/api/userRiskApi'
 import { normalizeHttpError } from '@/utils/errorPolicy'
 import { formatDate } from '@/utils/formatUtils'
 import type { TextPredictionHistoryItem } from '../composables/useTextPredictionHistory'
@@ -175,7 +175,11 @@ interface Props {
 defineProps<Props>()
 const emit = defineEmits<{
   submitted: [data: { text: string }]
-  analyzed: [item: TextPredictionHistoryItem]
+  // R01：第二个参数透传人工复核登记状态，供结果面板展示
+  analyzed: [
+    item: TextPredictionHistoryItem,
+    review?: { status?: TextReviewStatus | null; required?: boolean | null }
+  ]
   predicted: [payload: { result: TextPredictModelResult; item: TextPredictionHistoryItem }]
 }>()
 
@@ -219,6 +223,9 @@ const submitText = async () => {
       time: formatDate(new Date()),
       content_preview: textForm.content.trim().slice(0, 60),
       source: 'text'
+    }, {
+      status: textResult.value.review_status,
+      required: textResult.value.review_required
     })
 
     ElMessage.success(t('textAssess.analyzeSuccess'))

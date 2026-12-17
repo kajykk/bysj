@@ -29,6 +29,20 @@
           </div>
         </div>
       </template>
+      <!-- R01：文本自评登记的人工复核状态（由 TextAssessForm 的 analyze 响应透传） -->
+      <el-alert
+        v-if="reviewStatusView"
+        class="review-status-alert"
+        :type="reviewStatusView.tone"
+        :closable="false"
+        show-icon
+        :title="t(reviewStatusView.titleKey)"
+        data-testid="text-assess-review-status"
+      >
+        <p class="review-status-message">
+          {{ t(reviewStatusView.messageKey) }}
+        </p>
+      </el-alert>
       <el-alert
         v-if="result.requires_human_review"
         class="review-alert"
@@ -277,16 +291,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { TextPredictModelResult } from '@/api/modelApi'
+import type { TextPredictModelResult, TextReviewStatus } from '@/api/userRiskApi'
 import { reviewReasonLabel, severityFromLevel } from '@/utils/riskFormatters'
 import PopulationScopeNotice from '../PopulationScopeNotice.vue'
+import { resolveReviewStatusView } from './reviewStatus'
 
 interface Props {
   result: TextPredictModelResult | null
+  /** R01：本次文本自评的复核登记状态；缺省/null 时不展示状态条 */
+  review?: TextReviewStatus | null
 }
 
 const props = defineProps<Props>()
 const { t } = useI18n()
+
+const reviewStatusView = computed(() => resolveReviewStatusView(props.review))
 
 // 融合分是风险分，不是置信度：分量单独展示，避免让用户把 0.8 理解为「80% 确诊」。
 const scoreComponents = computed(() => props.result?.score_components ?? null)
@@ -408,6 +427,16 @@ const formatScore = (value: number | null | undefined, digits = 2): string =>
 
 .review-alert {
   margin-bottom: var(--spacing-md);
+}
+
+.review-status-alert {
+  margin-bottom: var(--spacing-md);
+}
+
+.review-status-message {
+  margin: 0;
+  font-size: var(--font-size-small);
+  line-height: 1.6;
 }
 
 .review-message {

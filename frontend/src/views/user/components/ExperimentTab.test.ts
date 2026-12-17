@@ -173,3 +173,61 @@ describe('ExperimentTab', () => {
     expect(trainModelMock).not.toHaveBeenCalled()
   })
 })
+
+/**
+ * R04：实验能力仅管理员可用（后端 admin.predict.audit）。
+ * 非管理员入口禁用并给出权限提示；BERT 入口保留「产物不可加载」的显式说明。
+ */
+describe('ExperimentTab 角色边界与 BERT 归档说明（R04）', () => {
+  const mountWithRole = (canTrain: boolean) =>
+    mount(ExperimentTab, {
+      props: { canTrain },
+      global: { plugins: [i18n, createPinia()] },
+    })
+
+  beforeEach(() => {
+    importDatasetMock.mockReset()
+    compareModelsMock.mockReset()
+    importDatasetMock.mockResolvedValue({ message: 'ok' })
+    compareModelsMock.mockResolvedValue({ results: [] })
+  })
+
+  it('非管理员：展示权限提示，导入/对比入口禁用且不发起请求', async () => {
+    const wrapper = mountWithRole(false)
+
+    expect(wrapper.find('[data-testid="experiment-permission-notice"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('仅管理员可用')
+
+    const importBtn = wrapper.findAll('button').find(b => b.text().includes('导入数据集'))
+    const compareBtn = wrapper.findAll('button').find(b => b.text().includes('对比概览'))
+    expect(importBtn!.attributes('disabled')).toBeDefined()
+    expect(compareBtn!.attributes('disabled')).toBeDefined()
+
+    await importBtn!.trigger('click')
+    await compareBtn!.trigger('click')
+    await flushPromises()
+    expect(importDatasetMock).not.toHaveBeenCalled()
+    expect(compareModelsMock).not.toHaveBeenCalled()
+  })
+
+  it('管理员：无权限提示，导入入口可用并调用现有接口', async () => {
+    const wrapper = mountWithRole(true)
+    expect(wrapper.find('[data-testid="experiment-permission-notice"]').exists()).toBe(false)
+
+    const importBtn = wrapper.findAll('button').find(b => b.text().includes('导入数据集'))
+    expect(importBtn!.attributes('disabled')).toBeUndefined()
+    await importBtn!.trigger('click')
+    await flushPromises()
+    expect(importDatasetMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('BERT 入口展示「权重已归档，产物不可加载」且不可提交', async () => {
+    const wrapper = mountWithRole(true)
+    const notice = wrapper.find('[data-testid="bert-archived-notice"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toContain('BERT 权重已归档，产物不可加载')
+
+    expect(wrapper.find('[data-testid="bert-train-btn"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="bert-evaluate-btn"]').attributes('disabled')).toBeDefined()
+  })
+})

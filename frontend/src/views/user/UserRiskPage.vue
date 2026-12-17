@@ -65,15 +65,6 @@
 
       <el-tab-pane
         v-if="canUsePrediction"
-        :label="t('userRisk.tabExperiment')"
-        name="experiment"
-        lazy
-      >
-        <ExperimentTab />
-      </el-tab-pane>
-
-      <el-tab-pane
-        v-if="canUsePrediction"
         :label="t('userRisk.tabPhysiological')"
         name="physiological"
         lazy
@@ -166,7 +157,6 @@ import FusionAssessTab from './components/FusionAssessTab.vue'
 import RiskReportTab from './components/RiskReportTab.vue'
 import StructuredAssessTab from './components/StructuredAssessTab.vue'
 import TextAssessTab from './components/TextAssessTab.vue'
-import ExperimentTab from './components/ExperimentTab.vue'
 import PhysioTab from './components/PhysioTab.vue'
 import { downloadBlob } from '@/utils/exportUtils'
 

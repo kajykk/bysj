@@ -9,6 +9,24 @@
           </el-tag>
         </div>
       </template>
+      <el-alert
+        v-if="!canTrain"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="panel-alert"
+        :title="t('experimentAssess.adminOnlyHint')"
+        data-testid="experiment-permission-notice"
+      />
+      <!-- R04：BERT 权重已归档、注册条目已移除，产物不可加载；入口禁用并显式说明 -->
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        class="panel-alert"
+        :title="t('experimentAssess.bertArchivedNotice')"
+        data-testid="bert-archived-notice"
+      />
       <el-row :gutter="16">
         <!-- BLANK-07 修复：补充响应式断点，窄屏下堆叠为整行，避免列被压缩成窄条 -->
         <el-col
@@ -73,31 +91,34 @@
               <el-space wrap>
                 <el-button
                   :loading="experimentLoading && experimentAction === 'import'"
-                  :disabled="experimentLoading"
+                  :disabled="experimentLoading || !canTrain"
                   @click="importDataset"
                 >
                   {{ t('experimentAssess.importBtn') }}
                 </el-button>
                 <!-- F-32 / RES-P2-039-01: BERT 入口永久禁用（无 @click）—— 不可达处理函数已移除，
-                     保留禁用态与 title 解释，避免用户看到「点了必报错的坏按钮」。 -->
+                     保留禁用态与 title 解释，避免用户看到「点了必报错的坏按钮」。
+                     R04：同时展示显式的「权重已归档，产物不可加载」说明（见顶部 alert）。 -->
                 <el-button
                   type="primary"
-                  :disabled="bertDisabled"
+                  :disabled="bertDisabled || !canTrain"
                   :title="bertDisabled ? t('experimentAssess.bertDisabled') : undefined"
+                  data-testid="bert-train-btn"
                 >
                   {{ t('experimentAssess.trainBtn') }}
                 </el-button>
                 <el-button
                   type="success"
-                  :disabled="bertDisabled"
+                  :disabled="bertDisabled || !canTrain"
                   :title="bertDisabled ? t('experimentAssess.bertDisabled') : undefined"
+                  data-testid="bert-evaluate-btn"
                 >
                   {{ t('experimentAssess.evaluateBtn') }}
                 </el-button>
                 <el-button
                   type="warning"
                   :loading="experimentLoading && experimentAction === 'compare'"
-                  :disabled="experimentLoading"
+                  :disabled="experimentLoading || !canTrain"
                   @click="compareModels"
                 >
                   {{ t('experimentAssess.compareBtn') }}
@@ -231,6 +252,13 @@ import type { CompareItem } from './experiment-charts/sharedChartUtils'
 
 const { t } = useI18n()
 
+// R04：实验能力仅管理员可用（后端实验/训练端点要求 admin.predict.audit）。
+// 页面侧用 useModelTrainingData 的 canTrain 传入；非管理员时入口一律禁用。
+interface Props {
+  canTrain?: boolean
+}
+const props = withDefaults(defineProps<Props>(), { canTrain: true })
+
 const experimentForm = reactive({
   dataset_name: 'depression_multimodal_v1',
   source_type: 'local',
@@ -269,6 +297,7 @@ const applyCompareResult = (res: CompareExperimentResult) => {
 }
 
 const importDataset = async () => {
+  if (!props.canTrain) return
   experimentLoading.value = true
   experimentAction.value = 'import'
   experimentProgress.value = 0
@@ -302,6 +331,7 @@ const importDataset = async () => {
 const bertDisabled = true
 
 const compareModels = async () => {
+  if (!props.canTrain) return
   experimentLoading.value = true
   experimentAction.value = 'compare'
   experimentProgress.value = 30
@@ -323,6 +353,10 @@ const compareModels = async () => {
 <style scoped>
 .template-card {
   min-height: 100%;
+}
+
+.panel-alert {
+  margin-bottom: 12px;
 }
 
 .template-path {

@@ -260,10 +260,16 @@ describe('Router - index.ts 集成测试', () => {
       expect(Array.isArray(logs?.meta?.permissions)).toBe(true)
     })
 
-    it('user/model-training 应包含 user/admin/super_admin 三角色', () => {
+    it('R04: admin/model-training 仅管理员可达，旧 URL 作为别名同样受限', () => {
       const root = router.options.routes.find((r) => r.path === '/')
-      const mt = root?.children?.find((c) => c.path === 'user/model-training')
-      expect(mt?.meta?.role).toEqual(['user', 'admin', 'super_admin'])
+      const mt = root?.children?.find((c) => c.path === 'admin/model-training')
+      expect(mt?.meta?.role).toEqual(['admin', 'super_admin'])
+      expect(mt?.meta?.title).toBe('nav.admin.modelTraining')
+      expect(mt?.alias).toContain('/user/model-training')
+      // 旧的用户区路由不再存在（R04：学生端移除内部 ML 入口）
+      expect(root?.children?.find((c) => c.path === 'user/model-training')).toBeUndefined()
+      // 旧 URL 解析后仍是管理员路由元信息
+      expect(router.resolve('/user/model-training').meta.role).toEqual(['admin', 'super_admin'])
     })
 
     it('forbidden 路由应支持 /403 alias', () => {
@@ -348,6 +354,21 @@ describe('Router - index.ts 集成测试', () => {
       setAuthState(true, 'user')
       await router.push('/user/dashboard')
       expect(router.currentRoute.value.path).toBe('/user/dashboard')
+      expect(ElMessage.warning).not.toHaveBeenCalled()
+    })
+
+    // R04：学生直接访问旧 URL /user/model-training 必须被拦截，不得渲染内部页面
+    it('R04: 学生访问 /user/model-training 应被守卫拦到 /forbidden', async () => {
+      setAuthState(true, 'user')
+      await router.push('/user/model-training')
+      expect(router.currentRoute.value.path).toBe('/forbidden')
+      expect(ElMessage.warning).toHaveBeenCalledWith('您没有权限访问该页面')
+    })
+
+    it('R04: 管理员可从 /admin/model-training 进入模型训练页', async () => {
+      setAuthState(true, 'admin')
+      await router.push('/admin/model-training')
+      expect(router.currentRoute.value.path).toBe('/admin/model-training')
       expect(ElMessage.warning).not.toHaveBeenCalled()
     })
 

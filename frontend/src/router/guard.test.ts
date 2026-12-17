@@ -117,33 +117,53 @@ describe('resolveGuardResult', () => {
     ).toBe(true)
   })
 
-  it('多角色用户区路由不按管理端口径约束（防误伤正常 admin）', () => {
-    // /user/model-training 允许 user/admin/super_admin：
-    // 未验证的 admin 应走"角色不匹配"路径而非被管理端规则拦到 /login
-    const meta = { role: ['user', 'admin', 'super_admin'] }
+  it('R04: /admin/model-training 属于管理端，未验证角色回登录页', () => {
+    // 原 /user/model-training 是用户区多角色路由（不按管理端口径约束）；
+    // R04 收紧为管理员路由后，未验证的 admin 占位值不再能进入内部 ML 页面。
+    expect(
+      resolveGuardResult(
+        '/admin/model-training',
+        { role: ['admin', 'super_admin'] },
+        { isLoggedIn: true, role: 'admin', roleVerified: false }
+      )
+    ).toBe('/login')
+    // 旧 URL 作为别名同样按管理端 meta 判定
     expect(
       resolveGuardResult(
         '/user/model-training',
-        meta,
+        { role: ['admin', 'super_admin'] },
         { isLoggedIn: true, role: 'admin', roleVerified: false }
       )
-    ).toBe(true)
+    ).toBe('/login')
+  })
+
+  it('R04: 学生访问模型训练路由被拒（旧 URL 与管理员 URL 均 /forbidden）', () => {
+    for (const path of ['/admin/model-training', '/user/model-training']) {
+      expect(
+        resolveGuardResult(
+          path,
+          { role: ['admin', 'super_admin'] },
+          { isLoggedIn: true, role: 'user', roleVerified: true }
+        )
+      ).toBe('/forbidden')
+    }
   })
 
   it('allows array roles when any matches (SEC-FIX H5)', () => {
-    // /user/model-training: user / admin / super_admin 均可访问
+    // 数组 role 语义以仍保留的多角色路由（复核任务：counselor/admin/super_admin）验证
+    const meta = { role: ['counselor', 'admin', 'super_admin'] }
     expect(
-      resolveGuardResult('/user/model-training', { role: ['user', 'admin', 'super_admin'] }, { isLoggedIn: true, role: 'user' })
+      resolveGuardResult('/counselor/reviews', meta, { isLoggedIn: true, role: 'counselor', roleVerified: true })
     ).toBe(true)
     expect(
-      resolveGuardResult('/user/model-training', { role: ['user', 'admin', 'super_admin'] }, { isLoggedIn: true, role: 'admin' })
+      resolveGuardResult('/counselor/reviews', meta, { isLoggedIn: true, role: 'admin', roleVerified: true })
     ).toBe(true)
     expect(
-      resolveGuardResult('/user/model-training', { role: ['user', 'admin', 'super_admin'] }, { isLoggedIn: true, role: 'super_admin' })
+      resolveGuardResult('/counselor/reviews', meta, { isLoggedIn: true, role: 'super_admin', roleVerified: true })
     ).toBe(true)
-    // counselor 不在白名单 -> forbidden
+    // 不在白名单 -> forbidden
     expect(
-      resolveGuardResult('/user/model-training', { role: ['user', 'admin', 'super_admin'] }, { isLoggedIn: true, role: 'counselor' })
+      resolveGuardResult('/counselor/reviews', meta, { isLoggedIn: true, role: 'user', roleVerified: true })
     ).toBe('/forbidden')
   })
 })

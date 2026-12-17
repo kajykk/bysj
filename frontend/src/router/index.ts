@@ -82,7 +82,6 @@ const routes = [
       // User routes - lazy loaded
       { path: 'user/dashboard', alias: '/user/dashboard', component: () => import('@/views/user/UserDashboard.vue'), meta: { role: 'user', title: 'nav.user.home' } },
       { path: 'user/risk', alias: ['/user/risk', '/user/risk-report'], component: () => import('@/views/user/UserRiskPage.vue'), meta: { role: 'user', title: 'nav.user.risk' } },
-      { path: 'user/model-training', alias: '/user/model-training', component: () => import('@/views/user/UserModelTrainingPage.vue'), meta: { role: ['user', 'admin', 'super_admin'], title: 'nav.user.modelTraining' } },
       { path: 'user/intervention', alias: '/user/intervention', component: () => import('@/views/user/UserInterventionPage.vue'), meta: { role: 'user', title: 'nav.user.intervention' } },
       { path: 'user/content', alias: ['/user/content', '/user/education'], component: () => import('@/views/user/UserContentPage.vue'), meta: { role: 'user', title: 'nav.user.content' } },
       { path: 'user/settings', alias: '/user/profile', component: () => import('@/views/user/UserSettingsPage.vue'), meta: { role: 'user', title: 'nav.user.settings', keepAlive: true } },
@@ -202,6 +201,15 @@ const routes = [
         alias: '/admin/monitoring',
         component: () => import('@/views/admin/AdminMonitoringPage.vue'),
         meta: { role: ['admin', 'super_admin'], permissions: ROUTE_PERMISSIONS.adminMonitoring, title: 'nav.admin.monitoring' }
+      },
+      {
+        // R04：模型训练/实验控制台是内部 ML 工具（后端要求 admin.predict.audit），
+        // 仅管理员可达。旧 URL /user/model-training 保留为别名，学生角色会被
+        // 守卫拦到 /forbidden，不会渲染内部页面。
+        path: 'admin/model-training',
+        alias: ['/admin/model-training', '/user/model-training'],
+        component: () => import('@/views/user/UserModelTrainingPage.vue'),
+        meta: { role: ['admin', 'super_admin'], title: 'nav.admin.modelTraining' }
       },
       {
         path: 'admin/canary',

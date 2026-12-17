@@ -7,7 +7,10 @@
       @predicted="handlePredicted"
     />
 
-    <TextAssessResultPanel :result="textPredictResult" />
+    <TextAssessResultPanel
+      :result="textPredictResult"
+      :review="textReviewStatus"
+    />
 
     <TextPredictionHistoryCard
       :history="textPredictionHistory"
@@ -26,6 +29,7 @@ import {
   type TextPredictionHistoryItem,
 } from './composables/useTextPredictionHistory'
 import type { TextPredictModelResult } from '@/api/modelApi'
+import type { TextReviewStatus } from '@/api/userRiskApi'
 import TextAssessForm from './text-assess/TextAssessForm.vue'
 import TextAssessResultPanel from './text-assess/TextAssessResultPanel.vue'
 import TextPredictionHistoryCard from './TextPredictionHistoryCard.vue'
@@ -58,12 +62,18 @@ const {
 } = useTextPredictionHistory(historyKey('text_prediction_history_v1'))
 
 const textPredictResult = ref<TextPredictModelResult | null>(null)
+// R01：保留最近一次文本自评的复核登记状态，供结果面板展示
+const textReviewStatus = ref<TextReviewStatus | null>(null)
 
 const handleSubmitted = (data: { text: string }) => {
   emit('submitted', data)
 }
 
-const handleAnalyzed = (item: TextPredictionHistoryItem) => {
+const handleAnalyzed = (
+  item: TextPredictionHistoryItem,
+  review?: { status?: TextReviewStatus | null }
+) => {
+  textReviewStatus.value = review?.status ?? null
   unshiftTextPredictionHistory(item)
 }
 

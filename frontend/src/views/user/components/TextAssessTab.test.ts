@@ -188,3 +188,143 @@ describe('TextAssessTab', () => {
     expect(wrapper.find('textarea').exists()).toBe(true)
   })
 })
+
+/**
+ * R01：文本自评 → 人工复核闭环。
+ * analyzeText 响应新增 review_required / review_task_id / review_priority / review_status。
+ * created / merged 展示「已进入人工复核」；not_required 不展示；failed 明确失败与重试，
+ * 绝不允许把失败伪装成「已进入复核」。
+ */
+describe('TextAssessTab 人工复核状态（R01）', () => {
+  const baseAnalyzeResult = {
+    entry_id: 11,
+    sentiment_score: 0.91,
+    sentiment_label: 'negative',
+  }
+
+  beforeEach(() => {
+    predictTextMock.mockReset()
+    analyzeTextMock.mockReset()
+    saveDraftMock.mockReset()
+    getDraftMock.mockReset()
+    messageSuccessMock.mockClear()
+    messageErrorMock.mockClear()
+    messageBoxConfirmMock.mockReset()
+    getDraftMock.mockResolvedValue(null)
+    messageBoxConfirmMock.mockResolvedValue(true)
+    saveDraftMock.mockResolvedValue({ draft_id: 1 })
+    localStorage.clear()
+  })
+
+  /** 填入文本并点击「提交概览」，触发 userApi.analyzeText。 */
+  async function runAnalyze(result: Record<string, unknown>) {
+    const wrapper = mount(TextAssessTab, { props: { canUse: true }, ...mountOptions })
+    await wrapper.find('textarea').setValue('我最近很难受，觉得撑不下去了')
+    analyzeTextMock.mockResolvedValueOnce(result)
+    const submitBtn = wrapper
+      .findAll('button')
+      .find((b) => !b.attributes('disabled') && b.text().replace(/\s+/g, '') === '提交概览')
+    expect(submitBtn, '应存在可点击的「提交概览」按钮').toBeTruthy()
+    await submitBtn!.trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  it('review_status=created：显示「已进入人工复核」与求助提示', async () => {
+    const wrapper = await runAnalyze({
+      ...baseAnalyzeResult,
+      review_required: true,
+      review_task_id: 88,
+      review_priority: 'high',
+      review_status: 'created',
+    })
+    const text = wrapper.text()
+    expect(text).toContain('已进入人工复核')
+    expect(text).toContain('紧急求助电话')
+    expect(wrapper.find('[data-testid="text-analyze-review-status"]').exists()).toBe(true)
+  })
+
+  it('review_status=merged：显示已进入复核（并入现有任务）', async () => {
+    const wrapper = await runAnalyze({
+      ...baseAnalyzeResult,
+      review_required: true,
+      review_task_id: 88,
+      review_status: 'merged',
+    })
+    expect(wrapper.text()).toContain('已进入人工复核')
+    expect(wrapper.text()).toContain('并入同一次复核任务')
+  })
+
+  it('review_status=not_required：不展示复核状态条', async () => {
+    const wrapper = await runAnalyze({
+      ...baseAnalyzeResult,
+      review_required: false,
+      review_status: 'not_required',
+    })
+    expect(wrapper.text()).not.toContain('已进入人工复核')
+    expect(wrapper.text()).not.toContain('复核登记失败')
+    expect(wrapper.find('[data-testid="text-analyze-review-status"]').exists()).toBe(false)
+  })
+
+  it('review_status=failed：明确失败与重试，且不得显示「已进入人工复核」', async () => {
+    const wrapper = await runAnalyze({
+      ...baseAnalyzeResult,
+      review_required: true,
+      review_task_id: null,
+      review_status: 'failed',
+    })
+    const text = wrapper.text()
+    expect(text).toContain('复核登记失败')
+    expect(text).toContain('请重试或联系咨询师')
+    expect(text).not.toContain('已进入人工复核')
+  })
+
+  it('旧后端缺 review_status 但 review_required=true：按「已进入人工复核」兜底提示', async () => {
+    const wrapper = await runAnalyze({
+      ...baseAnalyzeResult,
+      review_required: true,
+    })
+    expect(wrapper.text()).toContain('已进入人工复核')
+  })
+
+  it('复核字段全部缺失：不展示复核状态条', async () => {
+    const wrapper = await runAnalyze(baseAnalyzeResult)
+    expect(wrapper.find('[data-testid="text-analyze-review-status"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('复核登记失败')
+  })
+
+  it('预测结果面板同步展示复核状态（analyze 状态透传）', async () => {
+    const wrapper = mount(TextAssessTab, { props: { canUse: true }, ...mountOptions })
+    // 先产生模型预测结果，让结果面板出现
+    predictTextMock.mockResolvedValue({
+      prediction: 1,
+      probability: 0.8,
+      sentiment_label: 'negative',
+      sentiment_score: 0.7,
+      model_used: 'text_depression_model',
+    })
+    await wrapper.find('textarea').setValue('最近心情很低落')
+    const predictBtn = wrapper
+      .findAll('button')
+      .find((b) => !b.attributes('disabled') && b.text().replace(/\s+/g, '') === '模型概览')
+    expect(predictBtn).toBeTruthy()
+    await predictBtn!.trigger('click')
+    await flushPromises()
+
+    // 再提交一次文本自评，复核状态应出现在结果面板
+    await wrapper.find('textarea').setValue('我最近很难受，觉得撑不下去了')
+    analyzeTextMock.mockResolvedValueOnce({
+      ...baseAnalyzeResult,
+      review_required: true,
+      review_task_id: 12,
+      review_status: 'created',
+    })
+    const submitBtn = wrapper
+      .findAll('button')
+      .find((b) => !b.attributes('disabled') && b.text().replace(/\s+/g, '') === '提交概览')
+    await submitBtn!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="text-assess-review-status"]').exists()).toBe(true)
+  })
+})

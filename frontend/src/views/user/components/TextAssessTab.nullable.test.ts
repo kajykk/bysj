@@ -210,4 +210,31 @@ describe('TextAssessTab 结果卡可空字段渲染（SEC-FIX-2026-10-05）', ()
     expect(wrapper.text()).toContain('0.41') // sentiment_score
     expect(wrapper.text()).toContain('negative')
   })
+
+  // R01：新增复核字段为可空（review_task_id/review_priority 可 null），
+  // 失败态也必须能安全渲染，不得让整棵结果子树白屏。
+  it('R01: review_status=failed 且 review_task_id 为 null 时不抛异常并显示失败提示', async () => {
+    analyzeTextMock.mockResolvedValue({
+      entry_id: 9,
+      sentiment_score: 0.88,
+      sentiment_label: 'negative',
+      review_required: true,
+      review_task_id: null,
+      review_priority: null,
+      review_status: 'failed',
+    })
+
+    const wrapper = mount(TextAssessTab, { props: { canUse: true }, ...mountOptions })
+    await wrapper.find('textarea').setValue('我最近很难受，觉得撑不下去了')
+    const submitBtn = wrapper
+      .findAll('button')
+      .find((b) => !b.attributes('disabled') && b.text().replace(/\s+/g, '') === '提交概览')
+    expect(submitBtn).toBeTruthy()
+    await submitBtn!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('复核登记失败')
+    expect(wrapper.text()).not.toContain('已进入人工复核')
+    expect(wrapper.find('textarea').exists()).toBe(true)
+  })
 })
