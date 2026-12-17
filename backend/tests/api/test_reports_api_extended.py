@@ -5,8 +5,6 @@ from __future__ import annotations
 import time
 from unittest.mock import patch
 
-import pytest
-
 from app.services.excel_export_service import ExcelExportResult
 from app.services.pdf_report_service import PDFReportResult
 
@@ -218,9 +216,6 @@ class TestPdfAsyncQueue:
             pdf_job_store.delete("other-user-job")
 
 
-@pytest.mark.skip(
-    reason="Excel 异步队列端点未实现 (PERF-P1-005 计划功能): /reports/batch-export/excel/async, /reports/excel/{job_id}/status 等路由不存在"
-)
 class TestExcelAsyncQueue:
     """PERF-P1-005: Excel 异步生成队列端到端测试 (镜像 TestPdfAsyncQueue)."""
 

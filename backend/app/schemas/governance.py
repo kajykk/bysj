@@ -26,6 +26,8 @@ class PendingContentItem(BaseModel):
 
     id: int | None = None
     title: str | None = None
+    # R09：内容摘要，供管理员在待审列表内快速判断是否需要打开详情
+    summary: str | None = None
     content_type: str | None = None
     category: str | None = None
     status: str | None = None

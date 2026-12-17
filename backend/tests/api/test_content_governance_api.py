@@ -152,3 +152,33 @@ class TestContentGovernanceApi:
             headers=auth_headers,
         )
         assert response.status_code == 422
+
+    def test_pending_list_returns_summary_for_display(
+        self, client, auth_headers, as_role, db_session
+    ):
+        """R09: 待审列表返回内容摘要（管理员无需逐条打开详情）。"""
+        from app.models.admin import EducationContent
+        from tests.conftest import run
+
+        async def _seed() -> int:
+            content = EducationContent(
+                title="待审内容摘要用例",
+                content_type="article",
+                category="emotion",
+                content="正文",
+                summary="这是一段待审内容摘要",
+                status="pending_review",
+            )
+            db_session.add(content)
+            await db_session.commit()
+            return content.id
+
+        content_id = run(_seed())
+        as_role("admin", 1)
+        response = client.get(
+            "/api/v1/content-governance/pending", headers=auth_headers
+        )
+        assert response.status_code == 200, response.text
+        items = {item["id"]: item for item in response.json()["data"]["items"]}
+        assert items[content_id]["summary"] == "这是一段待审内容摘要"
+        assert items[content_id]["needs_review_reason"] == "pending_review"

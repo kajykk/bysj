@@ -30,6 +30,7 @@ from app.core.security import get_password_hash_async
 from app.models.counselor import CounselorProfile
 from app.models.user import User, UserProfile
 from app.schemas.admin_account import AccountCreateRequest
+from app.services.account_invariants import ADMIN_ROLES, ensure_not_last_active_admin
 from app.services.auth_service import AuthService
 
 
@@ -43,7 +44,6 @@ def _mask_account_email(value: str) -> str:
 
 
 MANAGEABLE_ROLES = {USER_ROLE_USER, USER_ROLE_COUNSELOR}
-ADMIN_ROLES = {USER_ROLE_ADMIN, USER_ROLE_SUPER_ADMIN}
 ALL_MANAGEABLE_ROLES = MANAGEABLE_ROLES | {USER_ROLE_ADMIN}
 
 
@@ -434,15 +434,12 @@ class AdminAccountService:
         return actor, target
 
     async def _assert_not_last_active_admin(self, target: User) -> None:
-        """在租户写锁内确认不会移除最后一个 active 平台管理员。"""
-        stmt = select(User.id).where(
-            User.tenant_id == DEFAULT_TENANT_ID,
-            User.role.in_(ADMIN_ROLES),
-            User.status == USER_STATUS_ACTIVE,
-        )
-        admin_ids = list((await self.db.execute(stmt)).scalars().all())
-        if target.id in admin_ids and len(admin_ids) <= 1:
-            raise _error("必须保留至少一个可用平台管理员", status_code=409, code="ACCOUNT_LAST_ADMIN")
+        """在租户写锁内确认不会移除最后一个 active 平台管理员。
+
+        R07：判定逻辑下沉 app/services/account_invariants.py，与 GDPR 删除路径
+        共用同一不变量；错误码与文案保持不变。
+        """
+        await ensure_not_last_active_admin(self.db, target)
 
     async def _audit_and_commit(
         self,

@@ -20,11 +20,10 @@ logger = logging.getLogger(__name__)
 # 任务 TTL: 1 小时后自动清理 (与 PdfJobStore 一致)
 JOB_TTL_SECONDS = 3600
 # 最大并发任务数 (防止内存耗尽, Excel 字节占用较大, 10000 行可达几 MB)
-# ISS-045 说明：当前 Excel 导出为同步端点 (POST /reports/batch-export/excel)，
-# 无异步作业队列，故 MAX_EXCEL_JOBS 暂未被任何端点引用。
-# TODO(异步 Excel): 若新增异步 Excel 生成端点，应在创建作业时检查
-#   excel_job_store.count() >= MAX_EXCEL_JOBS 并抛出 HTTPException(429)，
-#   参照 reports.py 中 MAX_PDF_JOBS 的实现模式。
+# PERF-P1-005（R08）：异步端点 POST /reports/batch-export/excel/async 创建任务前
+# 检查 count() >= MAX_EXCEL_JOBS 并返回 429（与 reports.py 的 MAX_PDF_JOBS 同模式）。
+# 已知限制：任务状态与结果字节仅存本进程内存，单实例部署足够；多实例需
+# Redis/对象存储（见模块 docstring）。
 MAX_EXCEL_JOBS = 20
 
 

@@ -228,6 +228,18 @@ class AuthService:
                 expires_at=expires_at,
             )
         )
+        # R06：登录成功才写最近登录时间。放在全部校验（密码/status/租户暂停）之后、
+        # commit 之前，与 RefreshTokenSession 同事务——失败路径与 refresh 流程
+        # 都不会到达这里，因此不会产生"失败登录刷新 last_login_at"的假象。
+        # 口径与 created_at/updated_at 一致：naive UTC。
+        # 用显式 UPDATE 而不是对象赋值：本查询是 load_only，未加载列的赋值语义
+        # 依赖 ORM 状态，显式 UPDATE 更直接且不会触发额外加载。
+        await self.db.execute(
+            update(User)
+            .where(User.id == user.id)
+            .values(last_login_at=datetime.now(timezone.utc).replace(tzinfo=None))
+            .execution_options(synchronize_session=False)
+        )
         await self.db.commit()
 
         profile_stmt = (
