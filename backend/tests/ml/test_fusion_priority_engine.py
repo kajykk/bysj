@@ -50,30 +50,36 @@ class TestFusionPriorityEngineBasic:
 
 
 class TestRule1CrisisOverride:
-    """Test 规则 1: 文本危机表达优先级最高."""
+    """Test 规则 1: 文本危机表达优先级最高（R02：按 critical_intent 分流）."""
 
     def test_crisis_detected_override(self):
-        """TC-FPE-003: text_result.crisis_detected=True -> critical."""
+        """TC-FPE-003: crisis_detected=True 且 critical_intent=True -> critical."""
         engine = FusionPriorityEngine()
         result = engine.apply_priority_rules(
             structured_result={"risk_level": 0, "risk_score": 10.0},
-            text_result={"crisis_detected": True, "risk_level": 1, "risk_score": 30.0},
+            text_result={
+                "crisis_detected": True,
+                "critical_intent": True,
+                "risk_level": 4,
+                "risk_score": 90.0,
+            },
             physio_result=None,
             base_fused_score=30.0,
             base_risk_level=1,
         )
         assert result["crisis_override"] is True
+        assert result["critical_intent"] is True
         assert result["risk_level"] == 4  # critical
         assert result["risk_score"] >= 90.0
         assert "crisis_override" in result["review_triggers"]
         assert result["review_required"] is True
 
     def test_crisis_score_floor_90(self):
-        """TC-FPE-004: crisis 时分数提升到至少 90."""
+        """TC-FPE-004: 明确危机时分数提升到至少 90."""
         engine = FusionPriorityEngine()
         result = engine.apply_priority_rules(
             structured_result=None,
-            text_result={"crisis_detected": True},
+            text_result={"crisis_detected": True, "critical_intent": True},
             physio_result=None,
             base_fused_score=50.0,  # 原 50
             base_risk_level=2,
@@ -81,16 +87,131 @@ class TestRule1CrisisOverride:
         assert result["risk_score"] >= 90.0
 
     def test_crisis_keeps_higher_score(self):
-        """TC-FPE-005: crisis 时若 base_fused_score 已 > 90, 保留更高分."""
+        """TC-FPE-005: 明确危机时若 base_fused_score 已 > 90, 保留更高分."""
         engine = FusionPriorityEngine()
         result = engine.apply_priority_rules(
             structured_result=None,
-            text_result={"crisis_detected": True},
+            text_result={"crisis_detected": True, "critical_intent": True},
             physio_result=None,
             base_fused_score=95.0,
             base_risk_level=4,
         )
         assert result["risk_score"] == 95.0
+
+
+class TestRule1CriticalIntentMatrix:
+    """R02 参数化矩阵：规则 1 必须与文本融合层同口径（critical_intent 门控）。
+
+    覆盖「明确危机 / 非明确危机 / 缺失 critical_intent 的兼容取值」三类输入，
+    并同时断言等级与分数不矛盾（score_to_level(score) 与最终等级一致）。
+    """
+
+    CASES = [
+        # (名称, text_result, base_level, base_score, 期望等级, 期望 override, 期望复核原因)
+        (
+            "explicit_crisis",
+            {"crisis_detected": True, "critical_intent": True},
+            1,
+            30.0,
+            4,
+            True,
+            "crisis_override",
+        ),
+        (
+            "crisis_without_intent",
+            {"crisis_detected": True, "critical_intent": False},
+            1,
+            30.0,
+            3,
+            False,
+            "crisis_low_confidence",
+        ),
+        (
+            "intent_missing_requires_corroboration",
+            {
+                "crisis_detected": True,
+                "critical_intent": None,
+                "requires_corroboration": True,
+            },
+            2,
+            45.0,
+            3,
+            False,
+            "crisis_low_confidence",
+        ),
+        (
+            "intent_missing_no_corroboration_needed",
+            {
+                "crisis_detected": True,
+                "critical_intent": None,
+                "requires_corroboration": False,
+            },
+            1,
+            30.0,
+            4,
+            True,
+            "crisis_override",
+        ),
+        (
+            "intent_and_corroboration_both_missing",
+            {"crisis_detected": True},
+            1,
+            30.0,
+            3,
+            False,
+            "crisis_low_confidence",
+        ),
+        (
+            "non_critical_crisis_caps_existing_critical_base",
+            {"crisis_detected": True, "critical_intent": False},
+            4,
+            70.0,
+            3,
+            False,
+            "crisis_low_confidence",
+        ),
+    ]
+
+    @pytest.mark.parametrize(
+        (
+            "text_result",
+            "base_level",
+            "base_score",
+            "expected_level",
+            "expected_override",
+            "expected_trigger",
+        ),
+        [case[1:] for case in CASES],
+        ids=[case[0] for case in CASES],
+    )
+    def test_rule1_matches_text_layer_intent_gate(
+        self,
+        text_result,
+        base_level,
+        base_score,
+        expected_level,
+        expected_override,
+        expected_trigger,
+    ):
+        from app.core.risk_thresholds import score_to_level
+
+        engine = FusionPriorityEngine()
+        result = engine.apply_priority_rules(
+            structured_result=None,
+            text_result=text_result,
+            physio_result=None,
+            base_fused_score=base_score,
+            base_risk_level=base_level,
+        )
+        assert result["risk_level"] == expected_level
+        assert result["crisis_override"] is expected_override
+        assert result["critical_intent"] is expected_override
+        assert expected_trigger in result["review_triggers"]
+        assert result["review_required"] is True
+        # 等级与分数一致：封顶 3 时分数不落 critical 区间，也不与 grade 冲突。
+        assert score_to_level(result["risk_score"], modality="fusion") == expected_level
+        if not expected_override:
+            assert result["risk_score"] < 82.0
 
 
 class TestRule2MultiModelHighRisk:

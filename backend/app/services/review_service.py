@@ -116,6 +116,10 @@ class ReviewService:
 
     def __init__(self, db: AsyncSession):
         self.db = db
+        # R01：最近一次 create_review_task 的结果形态（created / merged）。
+        # 服务实例按请求创建，调用方（文本自评）据此返回 review_status；
+        # 合并语义仍完全由 create_review_task 内部决定，不额外查询库。
+        self.last_creation_status: str = "created"
 
     async def create_review_task(self, data: ReviewTaskCreate) -> ReviewTask:
         """根据预测结果创建复核任务"""
@@ -187,6 +191,7 @@ class ReviewService:
             existing_task.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
             await self.db.commit()
             await self.db.refresh(existing_task)
+            self.last_creation_status = "merged"
             return existing_task
 
         # 创建新任务
@@ -203,6 +208,7 @@ class ReviewService:
         self.db.add(task)
         await self.db.commit()
         await self.db.refresh(task)
+        self.last_creation_status = "created"
 
         # R-C: 发布 review.submitted 事件到 EventBus, 实时更新 Prometheus 指标.
         # 仅在新建 ReviewTask 成功后发布; 更新已有任务 (existing_task 路径) 不发布.

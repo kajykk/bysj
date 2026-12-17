@@ -1,9 +1,20 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.core.risk_thresholds import (
+    FALLBACK_THRESHOLD_SOURCE,
+    STRUCTURED_THRESHOLD_SOURCE,
+    get_structured_thresholds,
+)
+from app.models.review import ReviewTask
+from app.models.risk import RiskAssessment
+from tests.conftest import run
 
 PHYSIO_MODEL_PATH = (
     Path(__file__).resolve().parents[2]
@@ -44,6 +55,82 @@ class TestStructuredDataCollect:
         assert body["code"] == 200
         assert "risk_score" in body["data"]
         assert "risk_level" in body["data"]
+
+    def test_collect_returns_thresholds_and_source(
+        self, client: TestClient, as_role
+    ):
+        """R03：正常路径随响应下发四档阈值与来源（前端不再需要并行取阈值）。"""
+        as_role("user", 1)
+        model_result = {
+            "risk_score": 35.0,
+            "risk_level": 1,
+            "model_used": "structured_logistic_regression_quick",
+            "thresholds": get_structured_thresholds(),
+            "threshold_source": STRUCTURED_THRESHOLD_SOURCE,
+        }
+        with patch("app.services.risk_service_assessment.model_engine") as mock_engine:
+            mock_engine.predict_structured = AsyncMock(return_value=model_result)
+            resp = client.post(
+                "/api/v1/user/data/collect",
+                json={
+                    "assessment_type": "comprehensive",
+                    "data_payload": {"age": 25, "stress_level": 2},
+                },
+            )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["thresholds"] == {
+            "mild": 20,
+            "moderate": 70,
+            "high": 93,
+            "critical": 97,
+        }
+        assert data["threshold_source"] == STRUCTURED_THRESHOLD_SOURCE
+
+    def test_collect_fallback_returns_fallback_source(
+        self, client: TestClient, as_role
+    ):
+        """R03：模型降级路径同样带阈值，来源为降级口径。"""
+        as_role("user", 1)
+        with patch("app.services.risk_service_assessment.model_engine") as mock_engine:
+            mock_engine.predict_structured = AsyncMock(
+                side_effect=RuntimeError("model unavailable")
+            )
+            resp = client.post(
+                "/api/v1/user/data/collect",
+                json={
+                    "assessment_type": "comprehensive",
+                    "data_payload": {"age": 25, "stress_level": 4, "sleep_hours": 5},
+                },
+            )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert set(data["thresholds"]) == {"mild", "moderate", "high", "critical"}
+        assert data["threshold_source"] == FALLBACK_THRESHOLD_SOURCE
+
+    def test_collect_missing_fields_still_returns_thresholds(
+        self, client: TestClient, as_role
+    ):
+        """R03：输入字段缺失路径也不得省略 thresholds/threshold_source。"""
+        as_role("user", 1)
+        model_result = {
+            "risk_score": 10.0,
+            "risk_level": 0,
+            "model_used": "structured_logistic_regression_quick",
+        }
+        with patch("app.services.risk_service_assessment.model_engine") as mock_engine:
+            mock_engine.predict_structured = AsyncMock(return_value=model_result)
+            resp = client.post(
+                "/api/v1/user/data/collect",
+                json={"assessment_type": "comprehensive", "data_payload": {}},
+            )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert set(data["thresholds"]) == {"mild", "moderate", "high", "critical"}
+        assert data["threshold_source"] == STRUCTURED_THRESHOLD_SOURCE
 
     def test_collect_structured_non_student_normalization(
         self, client: TestClient, as_role
@@ -159,6 +246,50 @@ class TestTextAnalyze:
             },
         )
         assert resp.status_code == 422
+
+    def test_text_analyze_crisis_enters_review_queue(
+        self, client: TestClient, as_role, db_session
+    ):
+        """R01：明确危机文本必须创建危机复核任务，且 risk_report_id 指向本次评估。"""
+        as_role("user", 1)
+        resp = client.post(
+            "/api/v1/user/data/text/analyze",
+            json={
+                "entry_type": "journal",
+                "content": "我不想活了，想结束这一切。",
+                "emotion_tags": ["绝望"],
+                "mood_score": 1,
+            },
+        )
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["review_required"] is True
+        assert data["review_status"] in {"created", "merged"}
+        assert data["review_priority"] == "crisis_review"
+        assert isinstance(data["review_task_id"], int)
+
+        async def _state():
+            task = (
+                await db_session.execute(
+                    select(ReviewTask)
+                    .where(ReviewTask.id == data["review_task_id"])
+                    .execution_options(tenant_exempt="test_row_verification")
+                )
+            ).scalar_one()
+            assessment = (
+                await db_session.execute(
+                    select(RiskAssessment).where(
+                        RiskAssessment.id == task.risk_report_id
+                    )
+                )
+            ).scalar_one()
+            return task, assessment
+
+        task, assessment = run(_state())
+        assert task.risk_level == 4
+        assert task.priority == "crisis_review"
+        assert task.crisis_override is True
+        assert assessment.assessment_type == "text"
 
 
 class TestPhysiologicalRecord:

@@ -72,12 +72,12 @@ CASES = (
         "cid": "M12b",
         "path": WARNING_SERVICE,
         "old": (
-            '_NOT_EFFECTIVE_KEYS: frozenset[str] = frozenset(\n'
+            'NOT_EFFECTIVE_WARNING_SETTINGS: frozenset[str] = frozenset(\n'
             '    {"quiet_hours_start", "quiet_hours_end", "notify_channels"}\n'
             ")\n"
         ),
         "new": (
-            "_NOT_EFFECTIVE_KEYS: frozenset[str] = frozenset(\n"
+            "NOT_EFFECTIVE_WARNING_SETTINGS: frozenset[str] = frozenset(\n"
             "    set()  # MUTATION: 声明集合被掏空\n"
             ")\n"
         ),

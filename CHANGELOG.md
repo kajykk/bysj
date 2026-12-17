@@ -10,6 +10,17 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-17 · M1 P0：危机分级口径统一 + 文本复核闭环 + 阈值下发 + 设置真实性 + 实验端点 403
+
+- **R02 文本/融合危机分级统一**：`FusionPriorityEngine.apply_priority_rules` 规则 1 改为按 `critical_intent` 分流——明确危机（含时间/计划/手段/意图）才允许 4 级且 `crisis_override=True`、分数下限 90；非明确危机封顶 3 级、`crisis_override=False`、复核原因追加 `crisis_low_confidence`，分数只抬到融合 high 档（62）不进入 critical 区间；`critical_intent` 缺失时按 `requires_corroboration` 取反，两者都缺失保守取 False。文本端点顶层补充 `critical_intent` / `requires_corroboration`，融合响应与 `fusion_detail` 同步下发 `critical_intent` / `crisis_override` / `review_triggers`，消除“未 critical 却 override=True”。
+- **R01 文本自评接入人工复核**：`UserDataService._save_assessment_result` 返回新建 `RiskAssessment`；`analyze_text` 先提交文本 + 评估（第一步），再创建复核任务（第二步，失败不回滚已提交数据）。复核判定复用 `/model/predict/text` 口径（`requires_human_review or review_required or crisis_override`），优先级 crisis/high/normal，`risk_report_id` 指向本次评估，复用 `ReviewService.create_review_task` 的 pending 合并与风险单调升级（新增 `last_creation_status` 区分 created/merged）。响应新增 `review_required`、`review_task_id`、`review_priority`、`review_status`；创建失败记 `services.user_data_service.review_task_create_failed` 指标与错误日志并返回 `failed`。按 D2 不新增学生端预警。
+- **R03 结构化阈值单源下发**：`assess_structured` 响应新增 `thresholds`（mild/moderate/high/critical）与 `threshold_source`，正常路径透传模型结果、降级路径显式标 `fallback`、字段缺失路径同样补齐，`/api/v1/user/data/collect` 直接返回。
+- **R05 预警设置真实性收敛**：新增 `EFFECTIVE_WARNING_SETTINGS` / `NOT_EFFECTIVE_WARNING_SETTINGS` 与 GET/PUT 共用的 `effective` / `not_effective_notice`；PUT 收到非生效字段（值非空）返回 409 `SETTING_NOT_EFFECTIVE`，不写设置、不写成功审计，仅记录 `update_warning_setting_rejected` 审计与拒绝日志；`threshold_level` 仍正常保存，历史 `notify_channels` / `quiet_hours_*` 仍可回显，未改表结构。
+- **R04 403 回归**：新增 `/api/v1/model/experiment/{import,train,evaluate,compare}` 对普通用户与咨询师的 403 回归矩阵（权限模型未改）。
+- **测试证据**：同口径基线 9 个文件（融合优先级、文本融合、用户数据 API/服务、预警设置 API、ROUND_19 闸门、复核服务、复核原因）改前 165 passed / 2 skipped → 改后 177 passed / 2 skipped；新增专用用例 22 passed（R02 分级矩阵与端点对齐、R01 复核闭环、R04 403 矩阵）；受影响回归集 276 passed / 7 skipped。目录级全量：`tests/ml + tests/unit + tests/services + tests/api` 2362 passed / 70 skipped / 6 failed（6 例均为本地最小依赖环境缺 `torch`/`transformers` 的既有实验评估/训练用例，与本次改动无关）；`tests/tasks + tests/expected_risk + tests/integration` 223 passed；相关根级测试（租户闸门、契约聚合、审计、import-linter、非有限值、融合 fire-and-forget、v1.28 回归、SSOT）223 passed（import-linter 4 contracts kept）；`tests/gates` 229 passed / 4 failed（4 例在基线 `def1c84` 独立 worktree 复跑同样失败：桶计数/审计文档既有漂移、缺 torch 的 safe_pickle 探针、batch36 运行期用例）。
+- **文档**：更新 `docs/onboarding/BYSJ_WALKTHROUGH.md` §10.1（修复状态与现行口径）与 §10.2（collect 已下发阈值，前端副本待前端处理）；OpenAPI 快照经脚本重导出后无差异（响应仍为通用 `ApiResponse`，未新增 schema）。
+- **未验证/限制**：R02 仅统一分级口径，未改危机关键词库、文本概率阈值与 `critical_intent` 识别算法；R01 只创建人工复核任务，不新增预警分发；R03 未删除前端并行的 `/model/predict/tabular` 调用；R05 未接线邮件/短信渠道与免打扰分发；PostgreSQL advisory lock 路径与真实 Redis 多节点未在本环境复跑（SQLite 单测覆盖）；非有限风险分仍沿用既有持久化行为，仅在复核任务创建处拒绝写入 NaN/Inf。
+
 ### 2026-12-06 · 管理员账号生命周期与临时密码闭环
 
 - **账号管理**：新增 `/api/v1/admin/accounts` 列表、创建、启停、角色调整和重置密码端点；`admin` 管理 `user/counselor`，`super_admin` 额外管理 `admin`，两类管理员均不能操作其他 `super_admin`。列表分页/筛选/邮箱脱敏，变更写审计且不记录密码、哈希或 token。

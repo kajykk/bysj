@@ -177,6 +177,14 @@ class FusionMixin:
             fused_score = priority_result["risk_score"]
             risk_level = priority_result["risk_level"]
 
+            # R02：把优先级判定依据一并放进 fusion_detail，保证
+            # critical_intent / crisis_override / review_triggers 与最终等级同源可核对，
+            # 不允许出现「未 critical 但 crisis_override=True」。
+            fusion_detail["critical_intent"] = priority_result["critical_intent"]
+            fusion_detail["crisis_override"] = priority_result["crisis_override"]
+            fusion_detail["review_required"] = priority_result["review_required"]
+            fusion_detail["review_triggers"] = list(priority_result["review_triggers"])
+
             intervention_level, intervention_actions = self._build_intervention_plan(
                 risk_level, fused_score, modality_scores
             )
@@ -197,4 +205,6 @@ class FusionMixin:
                 "review_required": priority_result["review_required"],
                 "review_triggers": priority_result["review_triggers"],
                 "crisis_override": priority_result["crisis_override"],
+                # R02：响应顶层同步暴露 critical_intent，与文本端点字段名一致。
+                "critical_intent": priority_result["critical_intent"],
             }

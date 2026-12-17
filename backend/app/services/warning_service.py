@@ -32,9 +32,35 @@ _ALLOWED_NOTIFY_CHANNELS: frozenset[str] = NOTIFY_CHANNELS
 # 阈值 threshold_level **不在此列** —— 它已被 risk_service_warning 真正消费。
 # 这三个字段若未来接线，必须同步从本集合移除并补生效路径用例；
 # 闸门 tests/test_p2_47_round19_m_batch2.py 会盯着这个集合。
-_NOT_EFFECTIVE_KEYS: frozenset[str] = frozenset(
+#
+# R05：生效集合与不生效集合成为唯一事实源；PUT 收到不生效字段时按 D3 拒绝（409）。
+EFFECTIVE_WARNING_SETTINGS: frozenset[str] = frozenset({"threshold_level"})
+NOT_EFFECTIVE_WARNING_SETTINGS: frozenset[str] = frozenset(
     {"quiet_hours_start", "quiet_hours_end", "notify_channels"}
 )
+# 向后兼容旧引用（闸门与变异工具仍按旧名断言）。
+_NOT_EFFECTIVE_KEYS: frozenset[str] = NOT_EFFECTIVE_WARNING_SETTINGS
+
+NOT_EFFECTIVE_WARNING_NOTICE: str = (
+    "quiet_hours_start/quiet_hours_end 与 notify_channels 在当前版本"
+    "不参与预警分发（免打扰与渠道过滤未接线），仅存储与回显；"
+    "threshold_level 已生效。"
+)
+
+
+def warning_settings_effectiveness() -> dict:
+    """GET / PUT 共用的生效状态声明（不生效字段必须显式说清楚）。"""
+    return {
+        "effective": {
+            "threshold_level": "threshold_level" in EFFECTIVE_WARNING_SETTINGS,
+            "quiet_hours": bool(
+                {"quiet_hours_start", "quiet_hours_end"}
+                & EFFECTIVE_WARNING_SETTINGS
+            ),
+            "notify_channels": "notify_channels" in EFFECTIVE_WARNING_SETTINGS,
+        },
+        "not_effective_notice": NOT_EFFECTIVE_WARNING_NOTICE,
+    }
 
 
 class WarningService:
@@ -254,6 +280,57 @@ class WarningService:
             self.db.add(setting)
             await self.db.flush()
         return setting
+
+    async def reject_non_effective_update(
+        self,
+        user_id: int,
+        payload: dict,
+        *,
+        request: Request | None = None,
+        tenant_id: int | None = None,
+    ) -> list[str]:
+        """R05 / D3：拒绝写入当前版本不分发的配置项，并留下"被拒绝"审计。
+
+        返回被拒绝的字段列表（空 = 没有需要拒绝的字段）。**不触碰**
+        ``warning_settings`` 表：既不创建默认行，也不写成功更新审计。
+        """
+        rejected = sorted(
+            key
+            for key in NOT_EFFECTIVE_WARNING_SETTINGS
+            if payload.get(key) is not None
+        )
+        if not rejected:
+            return []
+        logger.warning(
+            "warning_setting.rejected user_id=%s fields=%s —— "
+            "这些配置当前版本不参与预警分发，PUT 已拒绝（409）",
+            user_id,
+            rejected,
+        )
+        try:
+            await record_audit(
+                self.db,
+                actor_id=user_id,
+                actor_role=USER_ROLE_USER,
+                action="update_warning_setting_rejected",
+                target_type="warning_setting",
+                target_id=None,
+                detail={
+                    "rejected_fields": rejected,
+                    "not_effective": rejected,
+                    "reason": "SETTING_NOT_EFFECTIVE",
+                },
+                request=request,
+                tenant_id=tenant_id,
+            )
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            logger.exception(
+                "Failed to audit rejected warning setting update for user %s", user_id
+            )
+            raise
+        return rejected
 
     async def update_setting(
         self,

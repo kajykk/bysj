@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from datetime import time
-
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -124,23 +122,31 @@ def test_mark_all_warning_read_marks_all_and_logs(
 def test_warning_setting_round_trip(
     client: TestClient, db_session: AsyncSession, seeded_user_id: int
 ) -> None:
+    """R05：PUT 只接受生效字段，成功响应同样声明 effective / not_effective_notice。"""
     res = client.get("/api/v1/user/warning-settings")
     assert res.status_code == 200
     body = res.json()["data"]
     assert body["threshold_level"] == 2
+    assert body["effective"] == {
+        "threshold_level": True,
+        "quiet_hours": False,
+        "notify_channels": False,
+    }
+    assert body["not_effective_notice"]
 
     update = client.put(
         "/api/v1/user/warning-settings",
-        json={
-            "notify_channels": {"in_app": True, "email": False},
-            "threshold_level": 4,
-            "quiet_hours_start": "22:00:00",
-            "quiet_hours_end": "07:00:00",
-        },
+        json={"threshold_level": 4},
     )
     assert update.status_code == 200
+    updated = update.json()["data"]
+    assert updated["message"] == "设置已更新"
+    assert updated["effective"]["threshold_level"] is True
+    assert updated["effective"]["quiet_hours"] is False
+    assert updated["effective"]["notify_channels"] is False
+    assert "notify_channels" in updated["not_effective_notice"]
 
-    async def _assert_state() -> tuple[int, dict, time | None, time | None, int]:
+    async def _assert_state() -> tuple[int, int]:
         setting = (
             await db_session.execute(
                 select(WarningSetting).where(WarningSetting.user_id == seeded_user_id)
@@ -157,17 +163,102 @@ def test_warning_setting_round_trip(
             .scalars()
             .all()
         )
+        return setting.threshold_level, logs
+
+    threshold_level, logs = run(_assert_state())
+    assert threshold_level == 4
+    assert logs == 1
+
+
+def test_warning_setting_history_fields_still_readable(
+    client: TestClient, db_session: AsyncSession, seeded_user_id: int
+) -> None:
+    """R05：历史已存的 notify_channels / quiet_hours 仍可读（不删列、不做迁移）。"""
+    from datetime import time
+
+    async def _seed() -> None:
+        db_session.add(
+            WarningSetting(
+                user_id=seeded_user_id,
+                threshold_level=3,
+                notify_channels={"in_app": True, "email": False},
+                quiet_hours_start=time(22, 0),
+                quiet_hours_end=time(7, 0),
+            )
+        )
+        await db_session.commit()
+
+    run(_seed())
+
+    res = client.get("/api/v1/user/warning-settings")
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["notify_channels"] == {"in_app": True, "email": False}
+    assert data["quiet_hours_start"] == "22:00:00"
+    assert data["quiet_hours_end"] == "07:00:00"
+    assert data["threshold_level"] == 3
+    assert data["effective"]["quiet_hours"] is False
+
+
+def test_warning_setting_rejects_not_effective_fields(
+    client: TestClient, db_session: AsyncSession, seeded_user_id: int
+) -> None:
+    """R05 / D3：非生效字段值非空 -> 409，数据库不变，审计记为拒绝。"""
+    res = client.put(
+        "/api/v1/user/warning-settings",
+        json={
+            "notify_channels": {"in_app": True},
+            "quiet_hours_start": "22:00:00",
+            "quiet_hours_end": "07:00:00",
+        },
+    )
+    assert res.status_code == 409
+    error = res.json()["error"]
+    assert error["code"] == "SETTING_NOT_EFFECTIVE"
+    assert sorted(error["details"]["not_effective"]) == [
+        "notify_channels",
+        "quiet_hours_end",
+        "quiet_hours_start",
+    ]
+    assert error["details"]["effective"]["threshold_level"] is True
+
+    async def _assert_state() -> tuple[int, int, list[str]]:
+        setting = (
+            await db_session.execute(
+                select(WarningSetting).where(WarningSetting.user_id == seeded_user_id)
+            )
+        ).scalars().first()
+        success_logs = len(
+            (
+                await db_session.execute(
+                    select(OperationLog).where(
+                        OperationLog.action_type == "update_warning_setting"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        rejected = (
+            (
+                await db_session.execute(
+                    select(OperationLog).where(
+                        OperationLog.action_type
+                        == "update_warning_setting_rejected"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
         return (
-            setting.threshold_level,
-            setting.notify_channels,
-            setting.quiet_hours_start,
-            setting.quiet_hours_end,
-            logs,
+            setting.threshold_level if setting is not None else 0,
+            success_logs,
+            [log.detail for log in rejected],
         )
 
-    threshold_level, channels, quiet_start, quiet_end, logs = run(_assert_state())
-    assert threshold_level == 4
-    assert channels["email"] is False
-    assert quiet_start == time(22, 0)
-    assert quiet_end == time(7, 0)
-    assert logs == 1
+    threshold_level, success_logs, rejected_details = run(_assert_state())
+    assert threshold_level == 0
+    assert success_logs == 0
+    assert rejected_details, "被拒绝的写入必须留下审计"
+    assert "SETTING_NOT_EFFECTIVE" in rejected_details[0]

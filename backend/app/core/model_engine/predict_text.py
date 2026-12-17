@@ -134,6 +134,12 @@ class TextPredictMixin:
                     "third_person_matches", []
                 ),
                 "score_components": fusion["score_components"],
+                # R02：顶层暴露 critical_intent / requires_corroboration，
+                # 让融合层与接口调用方按同一口径判定是否允许 4 级，不必解析 components。
+                "critical_intent": bool(fusion["score_components"]["critical_intent"]),
+                "requires_corroboration": bool(
+                    crisis_result.get("requires_corroboration", False)
+                ),
                 # 未判定必须显式 null，不能以 0 伪装成「无风险」。
                 "risk_level": risk_level,
                 "requires_human_review": requires_human_review,
