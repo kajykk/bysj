@@ -37,6 +37,7 @@ from fastapi import Request
 from sqlalchemy import select
 
 from app.core.audit import record_audit
+from app.core.exceptions import ServiceError
 from app.core.pii_crypto import mask_pii
 from app.core.security import verify_password
 from app.models.assessment import (
@@ -79,6 +80,8 @@ class AnonymizeMixin:
         # 发起删除的管理员走；管理员视角另有一条 API 层 admin.gdpr.delete_user。
         request: Request | None = None,
         tenant_id: int | None = None,
+        actor_id: int | None = None,
+        actor_role: str | None = None,
     ) -> dict[str, Any]:
         """匿名化用户数据 (软删除).
 
@@ -97,6 +100,9 @@ class AnonymizeMixin:
             user_id: 目标用户 ID
             password_confirm: 用户当前密码（用于二次确认）；None 表示管理员越权路径（ISS-074）
             keep_legal_records: 是否保留合规审计数据（默认 True）
+            actor_id / actor_role: 发起删除的主体。管理员越权路径传管理员身份，
+                仅用于**拒绝**审计里的"操作者"字段；成功审计保持历史口径
+                （operator=被匿名化用户本人）。
 
         Returns:
             摘要信息 (删除时间, 受影响行数)
@@ -106,6 +112,15 @@ class AnonymizeMixin:
 
         user = await self._load_deletable_user(user_id)
         self._ensure_password_confirmed(user, password_confirm)
+        # R07：管理员集合不变量必须在任何匿名化/软删除/撤销会话之前判定。
+        # 自删与管理员越权删除都经过这里，无法绕过。
+        await self._ensure_not_last_active_admin(
+            user,
+            request=request,
+            tenant_id=tenant_id,
+            actor_id=actor_id,
+            actor_role=actor_role,
+        )
 
         original_email = _safe_decrypt(user.email, "email")
         anonymized_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -188,6 +203,49 @@ class AnonymizeMixin:
         if password_confirm is not None:
             if not verify_password(password_confirm, user.password_hash):
                 raise ValueError("密码错误，无法执行删除操作")
+
+    async def _ensure_not_last_active_admin(
+        self,
+        user: User,
+        *,
+        request: Request | None,
+        tenant_id: int | None,
+        actor_id: int | None,
+        actor_role: str | None,
+    ) -> None:
+        """R07：拒绝删除平台最后一个 active 管理员，并写拒绝审计。
+
+        拒绝时不得留下任何副作用：本方法只执行"加锁 + 计数"，不做匿名化、
+        软删除或会话撤销；审计行单独提交（异常会把请求事务回滚，审计必须
+        先落库才能被查到）。拒绝审计不含密码/邮箱/手机等敏感值。
+        """
+        from app.services.account_invariants import (
+            ACCOUNT_LAST_ADMIN_CODE,
+            ensure_not_last_active_admin,
+        )
+
+        try:
+            await ensure_not_last_active_admin(self.db, user)
+        except ServiceError as exc:
+            if exc.code != ACCOUNT_LAST_ADMIN_CODE:
+                raise
+            await record_audit(
+                self.db,
+                actor_id=actor_id if actor_id is not None else user.id,
+                actor_role=actor_role or user.role,
+                action="gdpr.account.delete_rejected",
+                target_type="user",
+                target_id=user.id,
+                detail={
+                    "reason": ACCOUNT_LAST_ADMIN_CODE,
+                    "result": "rejected",
+                    "message": exc.message,
+                },
+                request=request,
+                tenant_id=tenant_id if tenant_id is not None else user.tenant_id,
+            )
+            await self.db.commit()
+            raise
 
     def _step_anonymize_user_core(self, user: User, user_id: int) -> None:
         """步骤：匿名化 User 核心字段（username/email/email_hash/phone/password/avatar）。"""

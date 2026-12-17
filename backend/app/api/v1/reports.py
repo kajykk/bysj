@@ -25,6 +25,7 @@ from app.models.user import User
 from app.schemas.common import ApiResponse
 from app.schemas.reports import BatchExportRequest, UserRiskReportRequest
 from app.services.excel_export_service import excel_export_service
+from app.services.excel_job_store import MAX_EXCEL_JOBS, excel_job_store
 from app.services.pdf_job_store import MAX_PDF_JOBS, pdf_job_store
 from app.services.pdf_report_service import pdf_report_service
 
@@ -37,6 +38,9 @@ _MAX_SAFE_NAME_LEN = 64
 
 # P1-4: 防 GC 的后台 PDF 生成任务集合
 _pdf_background_tasks: set[asyncio.Task] = set()
+
+# PERF-P1-005: 防 GC 的后台 Excel 生成任务集合
+_excel_background_tasks: set[asyncio.Task] = set()
 
 # Report templates configuration
 REPORT_TEMPLATES = [
@@ -216,6 +220,52 @@ async def _record_excel_export_audit(
     await db.commit()
 
 
+def _excel_result_bytes(result: Any, *, use_stream: bool) -> bytes:
+    """从导出结果取完整 xlsx 字节（流式结果需 getvalue 后释放缓冲区）。
+
+    异步端点把结果存进 job store 供后续下载，必须是完整字节；同步流式端点
+    直接消费 BytesIO，不经过本函数。
+    """
+    if use_stream:
+        stream = getattr(result, "stream", None)
+        if stream is None:
+            raise RuntimeError("Excel stream missing")
+        try:
+            return stream.getvalue()
+        finally:
+            stream.close()
+    if result.excel_bytes is None:
+        raise RuntimeError("Excel bytes missing")
+    return result.excel_bytes
+
+
+async def _build_excel_result(payload: BatchExportRequest) -> tuple[Any, bool]:
+    """PERF-P1-005：同步/异步导出共用的生成函数。
+
+    Returns:
+        (result, use_stream) — result 为 ExcelExportResult 或 ExcelStreamResult；
+        调用方按 ``use_stream`` 决定消费字节还是流。
+    """
+    use_stream = excel_export_service.should_use_stream(len(payload.data))
+    data = [item.model_dump() for item in payload.data]
+    # M8 修复：asyncio.to_thread 包装同步生成，避免阻塞事件循环
+    if use_stream:
+        result = await asyncio.to_thread(
+            excel_export_service.export_to_stream,
+            data=data,
+            columns=payload.columns,
+            filters=payload.filters,
+        )
+    else:
+        result = await asyncio.to_thread(
+            excel_export_service.export,
+            data=data,
+            columns=payload.columns,
+            filters=payload.filters,
+        )
+    return result, use_stream
+
+
 @router.post("/batch-export/excel", responses={**COMMON_ERROR_RESPONSES, **EXCEL_EXPORT_RESPONSE})
 @limiter.limit("5/minute")
 async def batch_export_excel(
@@ -229,23 +279,13 @@ async def batch_export_excel(
     RES-P2-003: 自动切换流式输出 - 数据量 > 5000 行时使用 export_to_stream
     返回 BytesIO, 避免 bytes 拷贝. 小数据量仍用 export 返回 bytes.
     """
-    # RES-P2-003: 根据数据量自动选择流式或非流式
-    use_stream = excel_export_service.should_use_stream(len(payload.data))
-
     # OPT-R5：双分支仅导出函数与响应体不同，文件名/审计/响应头全部走公共辅助
     safe_name = _safe_export_filename(payload.filename)
+    result, use_stream = await _build_excel_result(payload)
+    if not result.success:
+        raise HTTPException(status_code=500, detail=result.error_message)
 
     if use_stream:
-        # 大数据量: 流式输出
-        result = await asyncio.to_thread(
-            excel_export_service.export_to_stream,
-            data=[item.model_dump() for item in payload.data],
-            columns=payload.columns,
-            filters=payload.filters,
-        )
-        if not result.success:
-            raise HTTPException(status_code=500, detail=result.error_message)
-
         await _record_excel_export_audit(
             db,
             request,
@@ -267,17 +307,6 @@ async def batch_export_excel(
                 "Content-Length": str(result.file_size),
             },
         )
-
-    # 小数据量: 原有非流式路径 (保持向后兼容)
-    # M8 修复：使用 asyncio.to_thread 包装同步调用，避免阻塞事件循环
-    result = await asyncio.to_thread(
-        excel_export_service.export,
-        data=[item.model_dump() for item in payload.data],
-        columns=payload.columns,
-        filters=payload.filters,
-    )
-    if not result.success:
-        raise HTTPException(status_code=500, detail=result.error_message)
 
     await _record_excel_export_audit(
         db,
@@ -301,6 +330,338 @@ async def batch_export_excel(
             "Content-Length": str(result.file_size),
         },
     )
+
+
+# ── PERF-P1-005: Excel 异步生成队列 ────────────────────────────────
+# 与 PDF 异步队列同一模式：asyncio.create_task + 进程内 ExcelJobStore +
+# 独立 AsyncSessionLocal 写审计。
+# 已知限制（版本内接受）：任务状态与结果字节都存放在进程内（ExcelJobStore，
+# TTL 1h / 上限 20 个任务），仅支持单实例部署；多实例需要 Redis + 对象存储，
+# 列入后续版本（见 app/services/excel_job_store.py 模块说明）。
+
+
+async def _notify_excel_progress(
+    job_id: str,
+    user_id: int,
+    status: str,
+    progress: int,
+    error: str | None = None,
+) -> None:
+    """WS 进度推送（可选通道）：失败只记日志，不影响任务状态轮询。"""
+    try:
+        from app.core.ws import notify_task_progress
+
+        await notify_task_progress(
+            user_id=user_id,
+            job_id=job_id,
+            status=status,
+            progress=progress,
+            job_type="excel",
+            error=error,
+        )
+    except Exception as exc:  # pragma: no cover - 推送失败不改变任务结果
+        logger.debug("notify_task_progress failed for excel job %s: %s", job_id, exc)
+
+
+async def _audit_excel_job(
+    action: str,
+    *,
+    detail: dict[str, Any],
+    actor_id: int,
+    actor_role: str,
+    tenant_id: int,
+    request: Request,
+) -> None:
+    """后台任务审计：独立 Session，失败只记日志（不改变任务完成状态）。
+
+    request 取自创建任务的请求（仅用于 helper 取客户端 IP，不再进行 IO）；
+    审计 SSOT 要求所有 API 层调用显式传 request，禁止手填 ip。
+    """
+    try:
+        # 延迟导入模块属性：测试夹具以 monkeypatch 替换 AsyncSessionLocal，
+        # 直接 from ... import 会绑定到原始工厂而绕开替换。
+        from app.core import database as database_module
+
+        async with database_module.AsyncSessionLocal() as session:
+            await record_audit(
+                session,
+                actor_id=actor_id,
+                actor_role=actor_role,
+                action=action,
+                target_type="report",
+                target_id=None,
+                detail=detail,
+                request=request,
+                tenant_id=tenant_id,
+            )
+            await session.commit()
+    except Exception:
+        logger.warning(
+            "Excel job audit failed: action=%s job_id=%s",
+            action,
+            detail.get("job_id"),
+            exc_info=True,
+        )
+
+
+async def _execute_excel_generation(
+    job_id: str,
+    payload: BatchExportRequest,
+    *,
+    created_by: int,
+    created_by_role: str,
+    tenant_id: int,
+    safe_name: str,
+    request: Request,
+) -> None:
+    """后台执行 Excel 生成：queued → running → completed / failed。"""
+    started_at = datetime.now(timezone.utc).isoformat()
+    excel_job_store.update(job_id, status="running", started_at=started_at, progress=10)
+    await _notify_excel_progress(job_id, created_by, "running", 10)
+
+    base_detail: dict[str, Any] = {
+        "job_id": job_id,
+        "filename": safe_name,
+        "row_count": len(payload.data),
+        "columns": list(payload.columns) if payload.columns else [],
+    }
+
+    try:
+        result, use_stream = await _build_excel_result(payload)
+        if not result.success:
+            error_message = result.error_message or "Excel generation failed"
+            excel_job_store.update(
+                job_id,
+                status="failed",
+                completed_at=datetime.now(timezone.utc).isoformat(),
+                error=error_message,
+                progress=100,
+            )
+            await _audit_excel_job(
+                "admin.report.batch_export_excel_failed",
+                detail={**base_detail, "error": error_message},
+                actor_id=created_by,
+                actor_role=created_by_role,
+                tenant_id=tenant_id,
+                request=request,
+            )
+            await _notify_excel_progress(job_id, created_by, "failed", 100, error_message)
+            return
+
+        excel_bytes = _excel_result_bytes(result, use_stream=use_stream)
+        excel_job_store.update(
+            job_id,
+            status="completed",
+            completed_at=datetime.now(timezone.utc).isoformat(),
+            progress=100,
+            excel_bytes=excel_bytes,
+            file_size=result.file_size,
+            row_count=result.row_count,
+            column_count=result.column_count,
+        )
+        await _audit_excel_job(
+            "admin.report.batch_export_excel_completed",
+            detail={
+                **base_detail,
+                "row_count": result.row_count,
+                "column_count": result.column_count,
+                "file_size": result.file_size,
+                "stream_mode": use_stream,
+            },
+            actor_id=created_by,
+            actor_role=created_by_role,
+            tenant_id=tenant_id,
+            request=request,
+        )
+        await _notify_excel_progress(job_id, created_by, "completed", 100)
+        logger.info(
+            "Excel job %s completed: size=%d bytes, rows=%d",
+            job_id,
+            result.file_size,
+            result.row_count,
+        )
+    except Exception as exc:
+        logger.error("Excel job %s failed: %s", job_id, exc, exc_info=True)
+        error_message = str(exc)
+        excel_job_store.update(
+            job_id,
+            status="failed",
+            completed_at=datetime.now(timezone.utc).isoformat(),
+            error=error_message,
+            progress=100,
+        )
+        await _audit_excel_job(
+            "admin.report.batch_export_excel_failed",
+            detail={**base_detail, "error": error_message},
+            actor_id=created_by,
+            actor_role=created_by_role,
+            tenant_id=tenant_id,
+            request=request,
+        )
+        await _notify_excel_progress(job_id, created_by, "failed", 100, error_message)
+
+
+@router.post(
+    "/batch-export/excel/async",
+    response_model=ApiResponse,
+    responses=COMMON_ERROR_RESPONSES,
+)
+@limiter.limit("5/minute")
+async def batch_export_excel_async(
+    request: Request,
+    payload: BatchExportRequest,
+    current_user: Annotated[User, Depends(require_platform_permission("admin.predict.audit"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict:
+    """PERF-P1-005: 异步批量导出 Excel（轮询 /reports/excel/{job_id}/status）。
+
+    任务数达到 MAX_EXCEL_JOBS 时返回 429，避免进程内存被大文件占满。
+    """
+    if excel_job_store.count() >= MAX_EXCEL_JOBS:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many Excel jobs in progress (max={MAX_EXCEL_JOBS}).",
+        )
+
+    import uuid as _uuid
+
+    job_id = _uuid.uuid4().hex
+    safe_name = _safe_export_filename(payload.filename)
+    excel_job_store.create(
+        job_id=job_id,
+        filename=safe_name,
+        created_by=current_user.id,
+    )
+
+    await record_audit(
+        db,
+        actor_id=current_user.id,
+        actor_role=current_user.role,
+        action="admin.report.batch_export_excel_async",
+        target_type="report",
+        target_id=None,
+        detail={
+            "job_id": job_id,
+            "filename": safe_name,
+            "row_count": len(payload.data),
+            "columns": list(payload.columns) if payload.columns else [],
+            "filters": payload.filters if payload.filters else {},
+        },
+        request=request,
+        tenant_id=current_user.tenant_id,
+    )
+    await db.commit()
+
+    task = asyncio.create_task(
+        _execute_excel_generation(
+            job_id,
+            payload,
+            created_by=current_user.id,
+            created_by_role=current_user.role,
+            tenant_id=current_user.tenant_id,
+            safe_name=safe_name,
+            request=request,
+        )
+    )
+    _excel_background_tasks.add(task)
+    task.add_done_callback(_excel_background_tasks.discard)
+
+    logger.info(
+        "Excel async export submitted: job_id=%s rows=%d user=%s",
+        job_id,
+        len(payload.data),
+        current_user.id,
+    )
+    return ok(
+        {
+            "job_id": job_id,
+            "status": "queued",
+            "message": "Excel export queued. Poll /reports/excel/{job_id}/status for progress.",
+        }
+    )
+
+
+@router.get(
+    "/excel/{job_id}/status",
+    response_model=ApiResponse,
+    responses=COMMON_ERROR_RESPONSES,
+)
+@limiter.limit("30/minute")
+async def get_excel_job_status(
+    request: Request,
+    job_id: Annotated[str, Path()],
+    current_user: Annotated[User, Depends(require_platform_permission("admin.predict.audit"))],
+) -> dict:
+    """PERF-P1-005: 查询 Excel 异步任务状态（仅创建者可见）。"""
+    job = excel_job_store.get(job_id)
+    if job is None or job.created_by != current_user.id:
+        raise HTTPException(status_code=404, detail="Excel job not found")
+    return ok(job.to_status_dict())
+
+
+@router.get(
+    "/excel/{job_id}/download",
+    responses={**COMMON_ERROR_RESPONSES, **EXCEL_EXPORT_RESPONSE},
+)
+@limiter.limit("30/minute")
+async def download_excel_job(
+    request: Request,
+    job_id: Annotated[str, Path()],
+    current_user: Annotated[User, Depends(require_platform_permission("admin.predict.audit"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> StreamingResponse:
+    """PERF-P1-005: 下载已完成的 Excel 任务结果（未完成返回 409）。"""
+    job = excel_job_store.get(job_id)
+    if job is None or job.created_by != current_user.id:
+        raise HTTPException(status_code=404, detail="Excel job not found")
+    if job.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Excel job is {job.status}, cannot download yet",
+        )
+    if job.excel_bytes is None:
+        raise HTTPException(status_code=500, detail="Excel bytes missing")
+
+    safe_name = _safe_export_filename(job.filename)
+
+    await record_audit(
+        db,
+        actor_id=current_user.id,
+        actor_role=current_user.role,
+        action="admin.report.batch_export_excel_download",
+        target_type="report",
+        target_id=None,
+        detail={
+            "job_id": job_id,
+            "filename": safe_name,
+            "file_size": job.file_size,
+            "row_count": job.row_count,
+        },
+        request=request,
+        tenant_id=current_user.tenant_id,
+    )
+    await db.commit()
+
+    return StreamingResponse(
+        iter([job.excel_bytes]),
+        media_type=_XLSX_MEDIA_TYPE,
+        headers={
+            "Content-Disposition": f"attachment; filename={safe_name}.xlsx",
+            "Content-Length": str(job.file_size or len(job.excel_bytes)),
+        },
+    )
+
+
+@router.get("/excel/jobs", response_model=ApiResponse, responses=COMMON_ERROR_RESPONSES)
+@limiter.limit("30/minute")
+async def list_excel_jobs(
+    request: Request,
+    current_user: Annotated[User, Depends(require_platform_permission("admin.predict.audit"))],
+) -> dict:
+    """PERF-P1-005: 列出当前用户的 Excel 异步任务（按 created_by 隔离）。"""
+    jobs = excel_job_store.list_jobs(created_by=current_user.id)
+    jobs.sort(key=lambda j: j.get("created_at") or "", reverse=True)
+    return ok({"jobs": jobs, "total": len(jobs)})
 
 
 @router.get("/templates", response_model=ApiResponse, responses=COMMON_ERROR_RESPONSES)

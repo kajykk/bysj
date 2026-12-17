@@ -226,6 +226,9 @@ async def delete_my_account(
             # P2-33 第六批：审计上下文（ip 由 helper 从 request 取；
             # tenant_id 不传 → 服务层默认取目标用户自己的租户）
             request=request,
+            # R07：拒绝审计里的操作者即本人
+            actor_id=current_user.id,
+            actor_role=current_user.role,
         )
     except ValueError as exc:
         # 密码错误或用户不存在
@@ -348,6 +351,9 @@ async def admin_delete_user_account(
             password_confirm=None,
             # P2-33 第六批：审计上下文（同上；管理员视角另有 API 层审计行）
             request=request,
+            # R07：管理员越权删除时，拒绝审计的操作者是管理员本人
+            actor_id=current_user.id,
+            actor_role=current_user.role,
         )
     except ValueError as exc:
         msg = str(exc)

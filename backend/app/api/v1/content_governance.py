@@ -322,6 +322,8 @@ async def list_pending_content(
         {
             "id": c.id,
             "title": c.title,
+            # R09：待审列表需要内容摘要，管理员不必逐条打开内容详情
+            "summary": c.summary,
             "content_type": c.content_type,
             "category": c.category,
             "status": c.status,
