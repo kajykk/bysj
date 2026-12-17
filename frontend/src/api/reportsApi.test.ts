@@ -76,6 +76,38 @@ describe('api/reportsApi', () => {
     })
   })
 
+  describe('Excel 异步导出（PERF-P1-005）', () => {
+    it('createBatchExportExcelAsync POST /reports/batch-export/excel/async', async () => {
+      (requestData as any).mockResolvedValueOnce({ job_id: 'e1', status: 'queued' })
+      const res = await reportsApi.createBatchExportExcelAsync({ data: [{ data: { a: 1 } }], filename: 'r.xlsx' })
+      expect(request.post).toHaveBeenCalledWith(
+        '/reports/batch-export/excel/async',
+        { data: [{ data: { a: 1 } }], filename: 'r.xlsx' },
+        { timeout: 420000 }
+      )
+      expect(res.job_id).toBe('e1')
+    })
+
+    it('getExcelJobStatus GET /reports/excel/{id}/status', async () => {
+      (requestData as any).mockResolvedValueOnce({ id: 'e1', status: 'running', progress: 50 })
+      const res = await reportsApi.getExcelJobStatus('e1')
+      expect(dedupedGet).toHaveBeenCalledWith('/reports/excel/e1/status')
+      expect(res.progress).toBe(50)
+    })
+
+    it('downloadExcelJob GET /reports/excel/{id}/download responseType=blob', async () => {
+      (dedupedGet as any).mockResolvedValueOnce({ data: new Blob() })
+      await reportsApi.downloadExcelJob('e1')
+      expect(dedupedGet).toHaveBeenCalledWith('/reports/excel/e1/download', { responseType: 'blob' })
+    })
+
+    it('listExcelJobs GET /reports/excel/jobs', async () => {
+      (requestData as any).mockResolvedValueOnce({ jobs: [], total: 0 })
+      await reportsApi.listExcelJobs()
+      expect(dedupedGet).toHaveBeenCalledWith('/reports/excel/jobs')
+    })
+  })
+
   describe('celery 变体（仅接通）', () => {
     it('generateUserRiskPdfCeleryAsync POST celery-async', async () => {
       (requestData as any).mockResolvedValueOnce({ job_id: 'c1', status: 'queued', message: 'ok' })

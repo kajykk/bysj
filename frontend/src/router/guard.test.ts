@@ -222,3 +222,44 @@ describe('根路径 `/` 重定向（空白壳修复）', () => {
     expect(resolveGuardResult('/adminx', {}, { isLoggedIn: true, role: 'admin', roleVerified: true })).toBe(true)
   })
 })
+
+describe('Phase 4 P1 管理端新路由权限（内容治理 / 运营看板）', () => {
+  const ROUTES = ['/admin/content-governance', '/admin/ops-dashboard']
+  const ADMIN_META = { role: ['admin', 'super_admin'] }
+
+  it('admin 与 super_admin 可访问两个管理端路由', () => {
+    for (const path of ROUTES) {
+      expect(
+        resolveGuardResult(path, ADMIN_META, { isLoggedIn: true, role: 'admin', roleVerified: true })
+      ).toBe(true)
+      expect(
+        resolveGuardResult(path, ADMIN_META, { isLoggedIn: true, role: 'super_admin', roleVerified: true })
+      ).toBe(true)
+    }
+  })
+
+  it('咨询师与学生直接访问两个路由 ⇒ /forbidden', () => {
+    for (const path of ROUTES) {
+      for (const role of ['counselor', 'user']) {
+        expect(
+          resolveGuardResult(path, ADMIN_META, { isLoggedIn: true, role, roleVerified: true }),
+          `${role} 访问 ${path}`
+        ).toBe('/forbidden')
+      }
+    }
+  })
+
+  it('未登录访问两个路由 ⇒ /login', () => {
+    for (const path of ROUTES) {
+      expect(resolveGuardResult(path, ADMIN_META, { isLoggedIn: false, role: '' })).toBe('/login')
+    }
+  })
+
+  it('角色未验证的 admin 不能进入两个路由 ⇒ /login（fail-closed）', () => {
+    for (const path of ROUTES) {
+      expect(
+        resolveGuardResult(path, ADMIN_META, { isLoggedIn: true, role: 'admin', roleVerified: false })
+      ).toBe('/login')
+    }
+  })
+})

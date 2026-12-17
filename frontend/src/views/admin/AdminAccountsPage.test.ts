@@ -92,6 +92,17 @@ describe('AdminAccountsPage', () => {
     expect(wrapper.text()).toContain('账号管理')
   })
 
+  it('shows last-login date when present and “从未登录” when missing', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as { formatDate: (value: string | null) => string }
+
+    expect(vm.formatDate(null)).toBe('从未登录')
+    expect(vm.formatDate('2026-12-01T08:30:00')).toContain('2026')
+    // 默认桩行的 last_login_at 为 null，页面应渲染“从未登录”而非占位符
+    expect(wrapper.text()).toContain('从未登录')
+  })
+
   it('searches by username/email and role/status filters', async () => {
     const wrapper = mountPage()
     await flushPromises()

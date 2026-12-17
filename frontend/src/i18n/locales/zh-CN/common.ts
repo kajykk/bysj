@@ -93,7 +93,9 @@ sectionDaily: '日常工作',
       monitoring: '系统监控',
       modelTraining: '模型训练',
       canary: '金丝雀管理',
-      modelKillSwitch: '模型暂停开关'
+      modelKillSwitch: '模型暂停开关',
+      contentGovernance: '内容治理',
+      opsDashboard: '运营看板'
     }
   },
   layout: {
@@ -232,7 +234,16 @@ templates: '报告模板',
     columnsLimit: '导出列数最多 50 列',
     placeholderJson: '请输入 JSON',
     excelColsPlaceholder: '如：risk_score,severity',
-    excelFilenamePlaceholder: '如：risk_report_2024'
+    excelFilenamePlaceholder: '如：risk_report_2024',
+    asyncExportExcel: '异步导出',
+    excelQueued: '已创建异步导出任务',
+    excelReady: 'Excel 已生成，可下载',
+    excelFailed: 'Excel 导出失败',
+    excelStatusLoadFailed: '导出任务状态查询失败',
+    excelStatusQueued: '排队中',
+    excelStatusRunning: '生成中',
+    excelStatusCompleted: '已完成',
+    excelStatusFailed: '失败'
   },
   canary: {
 running: '运行中',

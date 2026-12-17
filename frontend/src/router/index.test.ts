@@ -52,6 +52,9 @@ vi.mock('@/views/counselor/CounselorReviewListPage.vue', () => ({ default: { tem
 vi.mock('@/views/counselor/CounselorReviewDetailPage.vue', () => ({ default: { template: '<div/>' } }))
 vi.mock('@/views/admin/AdminDashboard.vue', () => ({ default: { template: '<div/>' } }))
 vi.mock('@/views/admin/AdminTemplatesPage.vue', () => ({ default: { template: '<div/>' } }))
+// Phase 4 P1：内容治理 / 运营看板（新增路由视图需显式 mock，避免真实模块副作用）
+vi.mock('@/views/admin/AdminContentGovernancePage.vue', () => ({ default: { template: '<div/>' } }))
+vi.mock('@/views/admin/AdminOpsDashboardPage.vue', () => ({ default: { template: '<div/>' } }))
 vi.mock('@/views/admin/AdminSettingsPage.vue', () => ({ default: { template: '<div/>' } }))
 vi.mock('@/views/admin/AdminOperationLogsPage.vue', () => ({ default: { template: '<div/>' } }))
 vi.mock('@/views/admin/AdminCrisisEventsPage.vue', () => ({ default: { template: '<div/>' } }))
@@ -260,6 +263,18 @@ describe('Router - index.ts 集成测试', () => {
       expect(Array.isArray(logs?.meta?.permissions)).toBe(true)
     })
 
+    it('admin/content-governance 与 admin/ops-dashboard 应仅允许 admin/super_admin', () => {
+      const root = router.options.routes.find((r) => r.path === '/')
+      const governance = root?.children?.find((c) => c.path === 'admin/content-governance')
+      const ops = root?.children?.find((c) => c.path === 'admin/ops-dashboard')
+      expect(governance?.meta?.role).toEqual(['admin', 'super_admin'])
+      expect(governance?.meta?.title).toBe('nav.admin.contentGovernance')
+      expect(ops?.meta?.role).toEqual(['admin', 'super_admin'])
+      expect(ops?.meta?.title).toBe('nav.admin.opsDashboard')
+    })
+
+    // R04：model-training 已从用户区迁到管理区，P1 分支上的 user/model-training
+    // 三角色断言属于迁移前口径，合并时以 R04 为准保留下方管理员断言。
     it('R04: admin/model-training 仅管理员可达，旧 URL 作为别名同样受限', () => {
       const root = router.options.routes.find((r) => r.path === '/')
       const mt = root?.children?.find((c) => c.path === 'admin/model-training')

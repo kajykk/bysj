@@ -292,7 +292,8 @@ function availableRoles(row: unknown): AccountRole[] {
 }
 
 function formatDate(value: string | null) {
-  if (!value) return '—'
+  // R06：从未登录的账号没有 last_login_at，明确显示“从未登录”而非占位符
+  if (!value) return t('adminAccounts.neverLogin')
   const date = new Date(value.endsWith('Z') ? value : `${value}Z`)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(locale.value)
 }

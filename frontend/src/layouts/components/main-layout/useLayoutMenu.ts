@@ -31,6 +31,8 @@ const adminMenus: MenuItem[] = [
   { titleKey: 'nav.admin.home', path: '/admin/dashboard', icon: 'home', tourTarget: 'admin-dashboard' },
   { titleKey: 'nav.admin.accounts', path: '/admin/accounts', icon: 'users' },
   { titleKey: 'nav.admin.templates', path: '/admin/templates', icon: 'file-text' },
+  // Phase 4 P1：内容治理（审核 / 下架 / 恢复）
+  { titleKey: 'nav.admin.contentGovernance', path: '/admin/content-governance', icon: 'shield-check' },
   { titleKey: 'nav.admin.settings', path: '/admin/settings', icon: 'settings' },
   { titleKey: 'nav.admin.operationLogs', path: '/admin/operation-logs', icon: 'book' },
   // AUDIT-2026-10-01 (P2)：合规审计日志（GDPR/等保场景专用查询视图）
@@ -41,6 +43,8 @@ const adminMenus: MenuItem[] = [
   // AUDIT-2026-10-01：复核任务的「指定分配」入口。路径复用 counselor 页面
   // （该路由的 meta.role 已放开给 admin/super_admin），管理员据此把任务分给具体咨询师。
   { titleKey: 'nav.admin.reviews', path: '/counselor/reviews', icon: 'message-circle' },
+  // Phase 4 P1：运营看板（只读，放在报告中心之前）
+  { titleKey: 'nav.admin.opsDashboard', path: '/admin/ops-dashboard', icon: 'dashboard' },
   { titleKey: 'nav.admin.reports', path: '/admin/reports', icon: 'file-text' },
   { titleKey: 'nav.admin.observability', path: '/admin/observability', icon: 'chart-line', tourTarget: 'admin-observability' },
   { titleKey: 'nav.admin.monitoring', path: '/admin/monitoring', icon: 'device-desktop' },
@@ -100,7 +104,7 @@ export function useLayoutMenu() {
     // （事故时管理员找不到止血入口）。两处修复一并记在 useLayoutMenu.test.ts 里。
     const opsItems = items.filter(
       (item) =>
-        /monitoring|observability|canary|alerts|silences|crisis-events|kill-switch/.test(item.path)
+        /monitoring|observability|canary|alerts|silences|crisis-events|kill-switch|ops-dashboard/.test(item.path)
     )
     const base = [
       { key: 'daily', labelKey: 'nav.sectionDaily', first: dashboard, items: dashboard ? [dashboard, ...dailyItems.filter((item) => item !== dashboard)] : dailyItems },
