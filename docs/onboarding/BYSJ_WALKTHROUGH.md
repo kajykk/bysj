@@ -572,23 +572,39 @@ curl -s http://127.0.0.1:8001/health
 
 ### 7.4 `init_db.py` 与 Alembic 的关系
 
-【代码如此】[init_db.py](../../backend/scripts/init_db.py)：
+【代码如此】[init_db.py](../../backend/scripts/init_db.py)（R10 起）：
 
-- 空库：`create_all` + `alembic stamp head`；
-- 已有库：`alembic upgrade head`；
-- `ensure_default_tenant`：幂等插入默认租户 `id=1 / code=default`（[#L86-L113](../../backend/scripts/init_db.py#L86-L113)）；
+- **全新空库**：直接 `alembic upgrade head` 建表并写版本号，迁移链自证；
+- **已有版本号**：`alembic upgrade head` 应用后续迁移；
+- **旧 head（`s3b4c5d6e7f8`）**：旧迁移已归档到 `alembic/legacy_versions/`，
+  任何 alembic 命令都会 `Can't locate revision`，脚本以退出码 2 提示先跑
+  [stamp_baseline.py](../../backend/scripts/stamp_baseline.py)，**不自动 stamp**；
+- **有表但无 `alembic_version`**：显式 `[LEGACY FALLBACK]` → `create_all` +
+  `alembic stamp head`（只补缺失表，不改既有表结构）；
+- `ensure_default_tenant`：幂等插入默认租户 `id=1 / code=default`（[#L98-L125](../../backend/scripts/init_db.py#L98-L125)）；
 - 默认只读自检，**绝不执行 DDL**；
 - 只有 `--repair-drift` 才允许幂等补建，且只对 `auto_repair=True` 的索引（目前是金丝雀那条）生效，补建前还要确认没有重复 RUNNING 行。
 
-**为什么空白库要 `stamp head` 而不是“跑一遍所有迁移”**：`create_all` 已经按最新模型建好表，再回放迁移会重复建表/改列。`stamp` 是把“版本号”对齐到最新，不是跳过校验。
+**为什么空白库要跑迁移而不是 `create_all + stamp head`**：R10 之前迁移链首条
+`eab25055097a` 的 `upgrade()` 是空的，空库 `upgrade head` 不建表（断在第 2 条
+`5f2c9d3a1b7e` 的 `users` 外键），只能靠 `create_all` 兜底 —— 迁移链无法自证。
+现在 `0001_baseline_schema` 是**一次性静态快照**（39 张表、全部索引与约束，
+不 `import app.*`），空库执行 `alembic upgrade head` 即得全部结构，
+`alembic check` 还能持续证明「模型 == 库」。
+
+**旧库为什么要单独 stamp**：旧 22 条迁移只读归档、不参与 `version_locations`，
+旧 revision 已不在 revision map 中。`stamp_baseline.py` 先做只读结构比对
+（表集合 / 关键列 / 可空性 / 索引名），一致才 `alembic stamp --purge`；
+它只改写 `alembic_version`，不执行 DDL、不动业务数据。结构不一致时拒绝并输出差异。
 
 **为什么默认自检不修**：自动 DDL 在生产是高风险操作；先报告漂移、由人确认，再执行修复。
 
 ### 自测问题
 
-1. 如果空白库不 `stamp head` 而是直接 `upgrade head`，会发生什么？
-2. 如果 `is_latest` 用普通唯一索引（不带 WHERE），历史评估还能插入吗？
-3. 如果 `init_db.py` 默认就自动修复所有漂移，风险是什么？
+1. 如果空白库仍走 `create_all + stamp head`，迁移链还能证明「库结构由迁移产生」吗？
+2. 旧库直接 `alembic upgrade head` 会发生什么？为什么必须先用 `stamp_baseline.py`？
+3. 如果 `is_latest` 用普通唯一索引（不带 WHERE），历史评估还能插入吗？
+4. 如果 `init_db.py` 默认就自动修复所有漂移，风险是什么？
 
 ### 动手验证
 

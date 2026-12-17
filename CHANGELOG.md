@@ -10,6 +10,19 @@
 > `backend/app/core/config.py`（`app_version` 与 `RELEASE_CODENAME`）。
 
 ## [Unreleased]
+### 2026-12-18 · R10：Alembic 空库基线重建与回放闸门
+
+- **一次性基线**：新增 `backend/alembic/versions/0001_baseline_schema.py`（39 张业务表、全部命名 CheckConstraint、部分唯一索引与表达式索引），由 `Base.metadata` autogenerate 后人工固定。迁移文件不 `import app.*`：`EncryptedString` 展开为等价 `sa.String(length=...)`；`server_default` 统一为 `CURRENT_TIMESTAMP`（autogenerate 原样产出的 `now()` 在 SQLite 上无此函数，插入即报 `unknown function: now()`，本地实测）。空库 `alembic upgrade head` 退出码 0，`alembic current` 与 `heads` 一致，`alembic check` 无新增操作。
+- **旧链归档**：旧 22 条迁移用 `git mv` 移至 `backend/alembic/legacy_versions/`，**不加入** `version_locations`；README 记录旧 head `s3b4c5d6e7f8` → 新基线 `0001_baseline_schema` 映射与 22 条 revision 清单。
+- **旧库 stamp**：新增 `backend/scripts/stamp_baseline.py`。用基线迁移文件 AST 快照做只读比对（表集合 / 关键列 / 可空性 / 索引名），缺表、缺列、基线 NOT NULL 而库可空 → 拒绝 stamp（退出码 2）并输出差异；通过后执行 `alembic stamp --purge 0001_baseline_schema`（普通 `stamp` 会先解析当前版本并因旧 revision 不在 map 中失败，实测），只改写 `alembic_version`。
+- **init_db 三路径**：空库改为 `alembic upgrade head`（新库不再 `create_all`）；检测到旧 head 时退出码 2 并给出 stamp 指引，**不自动 stamp**；「有表但无 `alembic_version`」保留 `create_all + alembic stamp head` 并以 `[LEGACY FALLBACK]` 显式标注。
+- **env.py**：新增 `render_item`，把自定义 `TypeDecorator` 渲染为底层实现类型，避免后续 autogenerate 产出无 import 的 `app.*` 类型引用。
+- **CI**：`migration-tests.yml` 新增 PostgreSQL 15 job —— 空库 upgrade/current/heads/check、表与索引结构断言、`init_db.py` 自检、旧 head 库拒绝 `init_db` 自动升级、`stamp_baseline --dry-run`、结构漂移拒绝（退出码 2）、正式 stamp 后版本与业务行数不变。
+- **测试**：`test_stab_p2_008_migration_compat.py` 的 SQLite 边界常量改为 `0001_baseline_schema`，新增 8 条基线自证用例（建表数、关键表、部分唯一索引、禁 `import app`、归档完整、单一 head）；4 个硬编码旧迁移路径的既有测试改为指向 `legacy_versions/`，断言未删除、未放宽。
+- **文档**：`docs/DEPLOYMENT_GUIDE.md` 的「数据库迁移」重写为新库 / 旧库 / 回滚三条路径（生产回滚=备份恢复，`downgrade base` 仅用于空库与 CI）；`docs/onboarding/BYSJ_WALKTHROUGH.md` §7.4 同步新的 `init_db` 语义与自测问题。
+- **实测**：受影响测试文件 132 passed / 7 skipped（skip 均为根 `scripts/` 未入库的既有用例）；本机 PostgreSQL 19.0 内核（PGlite，真实 wire 协议）验证空库 upgrade/check/downgrade/upgrade 回环、旧库 dry-run/拒绝漂移/stamp/行数不变；SQLite 验证 `init_db.py` 三条路径与 `alembic check`。
+- **未验证/限制**：本机无 PostgreSQL 15 与 Docker，PG15 由新增 CI job 覆盖但尚未实跑；PG 上 `init_db.py` 全流程因 PGlite 单连接限制未跑通（同逻辑改用 SQLite 验证）；`/health` 本地启动返回 200 且 `database=ok`，但 `model_artifacts=degraded`（环境缺 6 个生产制品，非迁移问题）；生产备份恢复演练未执行。
+
 ### 2026-12-06 · 管理员账号生命周期与临时密码闭环
 
 - **账号管理**：新增 `/api/v1/admin/accounts` 列表、创建、启停、角色调整和重置密码端点；`admin` 管理 `user/counselor`，`super_admin` 额外管理 `admin`，两类管理员均不能操作其他 `super_admin`。列表分页/筛选/邮箱脱敏，变更写审计且不记录密码、哈希或 token。

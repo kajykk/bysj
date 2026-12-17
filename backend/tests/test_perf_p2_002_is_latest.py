@@ -73,7 +73,7 @@ class TestMigrationFile:
         migration_file = (
             _BACKEND_DIR
             / "alembic"
-            / "versions"
+            / "legacy_versions"
             / "j1f6a7b8c9d0_add_risk_assessment_is_latest.py"
         )
         assert migration_file.exists(), f"迁移文件不存在: {migration_file}"
@@ -83,7 +83,7 @@ class TestMigrationFile:
         migration_file = (
             _BACKEND_DIR
             / "alembic"
-            / "versions"
+            / "legacy_versions"
             / "j1f6a7b8c9d0_add_risk_assessment_is_latest.py"
         )
         content = migration_file.read_text(encoding="utf-8")
@@ -95,7 +95,7 @@ class TestMigrationFile:
         migration_file = (
             _BACKEND_DIR
             / "alembic"
-            / "versions"
+            / "legacy_versions"
             / "j1f6a7b8c9d0_add_risk_assessment_is_latest.py"
         )
         content = migration_file.read_text(encoding="utf-8")
@@ -108,7 +108,7 @@ class TestMigrationFile:
         migration_file = (
             _BACKEND_DIR
             / "alembic"
-            / "versions"
+            / "legacy_versions"
             / "j1f6a7b8c9d0_add_risk_assessment_is_latest.py"
         )
         content = migration_file.read_text(encoding="utf-8")
@@ -120,7 +120,7 @@ class TestMigrationFile:
         migration_file = (
             _BACKEND_DIR
             / "alembic"
-            / "versions"
+            / "legacy_versions"
             / "j1f6a7b8c9d0_add_risk_assessment_is_latest.py"
         )
         content = migration_file.read_text(encoding="utf-8")
@@ -132,7 +132,7 @@ class TestMigrationFile:
         migration_file = (
             _BACKEND_DIR
             / "alembic"
-            / "versions"
+            / "legacy_versions"
             / "j1f6a7b8c9d0_add_risk_assessment_is_latest.py"
         )
         content = migration_file.read_text(encoding="utf-8")
@@ -145,7 +145,7 @@ class TestMigrationFile:
         migration_file = (
             _BACKEND_DIR
             / "alembic"
-            / "versions"
+            / "legacy_versions"
             / "j1f6a7b8c9d0_add_risk_assessment_is_latest.py"
         )
         content = migration_file.read_text(encoding="utf-8")

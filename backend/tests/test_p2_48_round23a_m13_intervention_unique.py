@@ -38,7 +38,7 @@ from tests.conftest import TestingSessionLocal
 MIGRATION_PATH = (
     Path(__file__).resolve().parents[1]
     / "alembic"
-    / "versions"
+    / "legacy_versions"
     / "r2a3b4c5d6e7_add_intervention_active_unique.py"
 )
 

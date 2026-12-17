@@ -1,6 +1,7 @@
 name: migration-compat-tests
 
 # STAB-P2-008: 数据库迁移向后兼容性 CI 测试
+# R10: 新增 PostgreSQL 15 迁移闸门 —— 空库 upgrade head 自证 + 旧 head 库 stamp 映射
 # 验证 alembic upgrade head → downgrade base → upgrade head 循环
 # 防止 migration 文件的 downgrade() 函数缺失或不正确导致生产部署后无法回滚
 
@@ -11,6 +12,8 @@ on:
       - 'backend/alembic/**'
       - 'backend/alembic.ini'
       - 'backend/app/models/**'
+      - 'backend/scripts/init_db.py'
+      - 'backend/scripts/stamp_baseline.py'
       - 'backend/tests/test_stab_p2_008_migration_compat.py'
       - '.github/workflows/migration-tests.yml'
   pull_request:
@@ -18,6 +21,8 @@ on:
       - 'backend/alembic/**'
       - 'backend/alembic.ini'
       - 'backend/app/models/**'
+      - 'backend/scripts/init_db.py'
+      - 'backend/scripts/stamp_baseline.py'
       - 'backend/tests/test_stab_p2_008_migration_compat.py'
       - '.github/workflows/migration-tests.yml'
 
@@ -52,3 +57,221 @@ jobs:
         run: |
           # MAINT-P3-002: --maxfail=1 fail-fast
           python -m pytest tests/test_stab_p2_008_migration_compat.py --maxfail=1 -v --no-cov --tb=short
+
+  # ── R10: PostgreSQL 15 迁移闸门 ─────────────────────────────────────────
+  # 空库只靠 Alembic 建全表（不再依赖 create_all），并验证旧 head 库的
+  # stamp_baseline 映射：只读比对 → 拒绝漂移 → 正式 stamp → 数据不变。
+  postgres-migration-gate:
+    name: PostgreSQL 15 空库 + 旧库 stamp 闸门 (R10)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15.12
+        env:
+          POSTGRES_USER: dws
+          POSTGRES_PASSWORD: dws_ci_password
+          POSTGRES_DB: dws_migrate
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dws -d dws_migrate"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://dws:dws_ci_password@127.0.0.1:5432/dws_migrate
+      # 与 test_ci_secret_placeholders.py 闸门同口径（>=32 字符且不在弱值黑名单）
+      JWT_SECRET_KEY: ci-migration-gate-jwt-secret-32-characters-plus
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Prepare runtime secrets
+        # PII 密钥必须能被 Fernet 解析, 由脚本生成而非写死占位值
+        run: |
+          echo "PII_ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())')" >> "$GITHUB_ENV"
+
+      - name: 空库 alembic upgrade head
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          alembic upgrade head
+          alembic current | tee /tmp/current.txt
+          grep -q "(head)" /tmp/current.txt
+          alembic heads | tee /tmp/heads.txt
+          test "$(awk 'NR==1 {print $1}' /tmp/heads.txt)" = "0001_baseline_schema"
+
+      - name: 空库结构断言（表/索引真实创建）
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import os
+          import sqlalchemy as sa
+
+          engine = sa.create_engine(os.environ["DATABASE_URL"])
+          with engine.connect() as conn:
+              tables = [
+                  row[0]
+                  for row in conn.execute(
+                      sa.text(
+                          "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+                      )
+                  )
+              ]
+              assert "alembic_version" in tables, tables
+              business = [t for t in tables if t != "alembic_version"]
+              assert len(business) >= 39, f"expected >=39 business tables, got {business}"
+              indexes = conn.execute(
+                  sa.text("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public'")
+              ).scalar()
+              assert indexes > 100, f"expected >100 indexes, got {indexes}"
+              assert conn.execute(
+                  sa.text(
+                      "SELECT 1 FROM pg_indexes WHERE indexname = "
+                      "'uq_canary_records_single_running'"
+                  )
+              ).first(), "partial expression index missing"
+              print(f"tables={len(business)} indexes={indexes}")
+          PY
+
+      - name: alembic check 无新增操作
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          alembic check | tee /tmp/check.txt
+          grep -q "No new upgrade operations detected" /tmp/check.txt
+
+      - name: init_db.py 自检（已有基线库）
+        working-directory: backend
+        run: python scripts/init_db.py
+
+      - name: 构造旧 head 库（create_all + stamp head 的历史形态）
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+
+          sys.path.insert(0, ".")
+          import sqlalchemy as sa
+          from sqlalchemy import create_engine
+
+          from app.models import Base
+
+          engine = create_engine(os.environ["DATABASE_URL"])
+          with engine.begin() as conn:
+              conn.execute(sa.text("DROP SCHEMA public CASCADE"))
+              conn.execute(sa.text("CREATE SCHEMA public"))
+          Base.metadata.create_all(engine)
+          with engine.begin() as conn:
+              conn.execute(
+                  sa.text(
+                      "CREATE TABLE alembic_version "
+                      "(version_num varchar(32) NOT NULL PRIMARY KEY)"
+                  )
+              )
+              conn.execute(
+                  sa.text("INSERT INTO alembic_version VALUES ('s3b4c5d6e7f8')")
+              )
+              conn.execute(
+                  sa.text(
+                      "INSERT INTO tenants (id, name, code, status) "
+                      "VALUES (1, '默认租户', 'default', 'active')"
+                  )
+              )
+              conn.execute(
+                  sa.text(
+                      "INSERT INTO users "
+                      "(username, email, email_hash, password_hash, role, status, tenant_id) "
+                      "VALUES ('legacy01', 'legacy@example.com', 'lh', 'x', 'user', 'active', 1)"
+                  )
+              )
+          engine.dispose()
+          print("legacy head DB ready")
+          PY
+
+      - name: 旧 head 库必须拒绝 init_db 自动升级
+        working-directory: backend
+        run: |
+          if python scripts/init_db.py; then
+            echo "::error::init_db.py 不应在旧 head 库上静默成功"
+            exit 1
+          fi
+          echo "init_db.py 已按预期给出 stamp 指引并退出非零"
+
+      - name: stamp_baseline --dry-run（只读一致性）
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          python scripts/stamp_baseline.py --dry-run | tee /tmp/stamp_dry.txt
+          grep -q "表集合 / 关键列 / 可空性 / 索引与基线完全一致" /tmp/stamp_dry.txt
+
+      - name: stamp_baseline 拒绝结构漂移
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import os
+          import sqlalchemy as sa
+
+          engine = sa.create_engine(os.environ["DATABASE_URL"])
+          with engine.begin() as conn:
+              conn.execute(sa.text("ALTER TABLE users DROP COLUMN must_change_password"))
+          engine.dispose()
+          PY
+          set +e
+          python scripts/stamp_baseline.py --dry-run
+          code=$?
+          set -e
+          test "$code" -eq 2 || { echo "::error::expected exit 2 for drifted schema, got $code"; exit 1; }
+          python - <<'PY'
+          import os
+          import sqlalchemy as sa
+
+          engine = sa.create_engine(os.environ["DATABASE_URL"])
+          with engine.begin() as conn:
+              conn.execute(
+                  sa.text(
+                      "ALTER TABLE users ADD COLUMN must_change_password "
+                      "boolean NOT NULL DEFAULT false"
+                  )
+              )
+              version = conn.execute(
+                  sa.text("SELECT version_num FROM alembic_version")
+              ).scalar()
+              assert version == "s3b4c5d6e7f8", f"drift check must not stamp, got {version}"
+          engine.dispose()
+          PY
+
+      - name: 正式 stamp 并验证版本/数据不变
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          python scripts/stamp_baseline.py
+          alembic current | tee /tmp/current_after.txt
+          grep -q "0001_baseline_schema (head)" /tmp/current_after.txt
+          alembic check | tee /tmp/check_after.txt
+          grep -q "No new upgrade operations detected" /tmp/check_after.txt
+          alembic upgrade head
+          python - <<'PY'
+          import os
+          import sqlalchemy as sa
+
+          engine = sa.create_engine(os.environ["DATABASE_URL"])
+          with engine.connect() as conn:
+              users = conn.execute(sa.text("SELECT count(*) FROM users")).scalar()
+              tenants = conn.execute(sa.text("SELECT count(*) FROM tenants")).scalar()
+              assert users == 1, f"stamp must not touch business rows, users={users}"
+              assert tenants == 1, f"stamp must not touch business rows, tenants={tenants}"
+          engine.dispose()
+          print("row counts preserved after stamp")
+          PY
