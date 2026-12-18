@@ -4,6 +4,12 @@ name: Dependency Security Scan
 # 双重扫描: pip-audit (PyPI 数据源) + safety (商业数据库兜底)
 # 严重漏洞 (HIGH/CRITICAL) 阻塞 PR 合并
 # 每周一 02:00 UTC (北京时间 10:00) 全量扫描
+#
+# R15 (2026-12, 供应链与依赖治理):
+#   - 新增 npm-audit job: 前端 package-lock.json 此前完全没有 SCA 覆盖。
+#   - 新增 sbom job: 每次运行产出 CycloneDX SBOM (Python 生产集 + npm) 作为
+#     artifact 保留 90 天; 仓库内 sbom/ 目录是同一命令的离线快照。
+#   - 触发路径补 requirements-dev.lock 与前端两件套 (此前改前端依赖不会触发本 workflow)。
 
 on:
   pull_request:
@@ -12,13 +18,16 @@ on:
       - 'backend/requirements.txt'
       - 'backend/requirements-dev.txt'
       - 'backend/requirements.lock'
+      - 'backend/requirements-dev.lock'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
       - '.github/workflows/dependency-scan.yml'
   schedule:
     # 每周一 02:00 UTC (北京时间 10:00) 全量扫描
     - cron: '0 2 * * 1'
   workflow_dispatch: # 支持手动触发
 
-# SEC-FIX (P2): 最小权限声明
+# SEC-FIX (P2): 最小权限声明 (全部 job 只读仓库内容)
 permissions:
   contents: read
 
@@ -28,8 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -58,7 +67,7 @@ jobs:
             --strict
       - name: Upload scan report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pip-audit-report
           path: backend/pip-audit-report.json
@@ -85,8 +94,8 @@ jobs:
     #     分母为 0 一律失败 (消灭假绿灯); 有 key 时命中即失败 (保持原阻塞意图);
     #     无 key 时降级为咨询性告警, 但把逐条结论写进 job summary, 不再静默通过。
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -138,11 +147,96 @@ jobs:
           fi
       - name: Upload safety report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: safety-report
           path: backend/safety-report.json
           retention-days: 30
+
+  # ── R15: 前端 SCA（此前完全空白）─────────────────────────────────────────
+  # frontend/package-lock.json 从未进入任何扫描链路: dependency-scan 只扫 Python,
+  # container-scan 扫的是镜像内 OS/语言包（npm 依赖在构建阶段被打进静态资源,
+  # 不产生可被 trivy 检出的已安装包集合）。
+  npm-audit:
+    name: npm audit (frontend lock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '20'
+      - name: npm audit (high/critical 阻塞)
+        working-directory: frontend
+        # --package-lock-only: 不装 node_modules, 直接审计锁定树（秒级）。
+        # --registry 显式覆盖: frontend/.npmrc 指向 registry.npmmirror.com, 该镜像
+        #   未实现 /-/npm/v1/security/audits（实测 404 NOT_IMPLEMENTED），
+        #   不覆盖会得到 "audit endpoint returned an error" 的假失败。
+        # --audit-level=high: 与仓库既有口径一致 —— HIGH/CRITICAL 阻塞, moderate 仅记录。
+        run: |
+          npm audit --package-lock-only --audit-level=high \
+            --registry=https://registry.npmjs.org
+      - name: Write JSON report
+        if: always()
+        working-directory: frontend
+        # 审计不通过时 JSON 报告仍需留证, 故吞掉退出码（阻塞判定由上一步负责）。
+        run: |
+          npm audit --package-lock-only --json \
+            --registry=https://registry.npmjs.org > npm-audit-report.json || true
+      - name: Upload npm audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: npm-audit-report
+          path: frontend/npm-audit-report.json
+          retention-days: 30
+
+  # ── R15: SBOM 产出（CycloneDX）───────────────────────────────────────────
+  # 与仓库内 sbom/*.cdx.json 快照同命令、同参数; CI 产物保留 90 天,
+  # 便于逐次发布对账（快照文件本身只是某一时点的离线证据）。
+  sbom:
+    name: Generate SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '20'
+      - name: Generate Python SBOM (backend/requirements.lock)
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade "cyclonedx-bom>=7,<8"
+          cyclonedx-py requirements requirements.lock \
+            --of json -o ../sbom/backend-python.cdx.json --output-reproducible
+      - name: Generate npm SBOM (frontend/package-lock.json)
+        working-directory: frontend
+        run: |
+          npm sbom --sbom-format cyclonedx --package-lock-only \
+            --sbom-type application > ../sbom/frontend-npm.cdx.json
+      - name: Validate SBOM shape
+        # 防止「生成了空 SBOM 却上传成功」这类假闭环: 断言格式与组件分母。
+        run: |
+          python - <<'PY'
+          import json
+
+          floors = {"sbom/backend-python.cdx.json": 100, "sbom/frontend-npm.cdx.json": 300}
+          for path, floor in floors.items():
+              data = json.load(open(path, encoding="utf-8"))
+              assert data.get("bomFormat") == "CycloneDX", f"{path}: bomFormat 非 CycloneDX"
+              comps = data.get("components") or []
+              assert len(comps) >= floor, f"{path}: 组件数 {len(comps)} < 下限 {floor}"
+              print(f"{path}: spec {data.get('specVersion')} components {len(comps)}")
+          PY
+      - name: Upload SBOM artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sbom-cyclonedx
+          path: sbom/*.cdx.json
+          retention-days: 90
 
   # W1-5 (2026-11-29): 防「定时扫描静默红」——schedule 失败自动开 issue。
   # 背景: container-scan 自 2026-10-04 连续 9 周周扫失败无人知晓——PR 被 paths 过滤、
@@ -152,7 +246,7 @@ jobs:
   notify-failure:
     name: Open issue on scheduled scan failure
     if: failure() && github.event_name == 'schedule'
-    needs: [pip-audit, safety-scan]
+    needs: [pip-audit, safety-scan, npm-audit]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:

@@ -18,6 +18,11 @@ pypdf>=5.0,<7
 # Version compatibility checks
 packaging>=24.0  # For sklearn/model version parsing
 
+# R15: tests/ 下 6 个用例直接 `import yaml`（Grafana 看板/告警资产校验），
+# 此前只靠 mkdocs 系传递提供 PyYAML —— 顶层未声明。补齐直接声明，版本取
+# requirements-dev.lock 当前钉位 6.0.3 的主版本区间。
+pyyaml>=6.0,<7.0
+
 # Contract Testing
 # CI-AUDIT-2026-10-02: schemathesis 上界钉 <4.17 —— >=4.17 的 RequestsTransport.send
 # 新增 _count_opened_connections()，遍历 adapter.poolmanager*.values() 做重试判定；

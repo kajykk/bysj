@@ -1,13 +1,13 @@
 # Dependabot 配置 (2026-08 新增)
-# SEC-FIX (P2): 下列 5 个 action 已钉 commit SHA, 由 Dependabot 定期检查并提交
-# 升级 PR (自动更新 SHA 与版本注释), 避免手动维护 SHA 的负担:
-#   docker/setup-buildx-action, aquasecurity/trivy-action,
-#   github/codeql-action/upload-sarif, codecov/codecov-action,
-#   gitleaks/gitleaks-action
-# 更正 (2026-09-16 核实): 此前本行写作「第三方/官方 action 钉 SHA」, 与实况不符 ——
-#   actions/* 官方系列 (checkout / setup-node / setup-python / upload-artifact /
-#   download-artifact) 全部使用可变 tag (如 @v7 / @v8), 不在 SHA 钉死范围内。
-#   即 SHA 钉死的是 4 个第三方 action 加 1 个 github/* action, 并非「全部官方 action」。
+# R15 (2026-12-18): 供应链治理收口 —— 全部 10 个 action 统一按 commit SHA 固定,
+#   由 Dependabot 定期检查并提交升级 PR (自动更新 SHA 与 `# vX` 版本注释):
+#   第三方/ github/*: docker/setup-buildx-action, aquasecurity/trivy-action,
+#     github/codeql-action/upload-sarif, codecov/codecov-action,
+#     gitleaks/gitleaks-action
+#   官方 actions/*: actions/checkout, actions/setup-python, actions/setup-node,
+#     actions/upload-artifact, actions/download-artifact
+# 沿革: 2026-09-16 的更正记录曾指出官方 actions/* 使用可变 tag (@v7 / @v8),
+#   不在 SHA 固定范围内; R15 已把该缺口补齐, 上述旧结论作废。
 # 参考: https://docs.github.com/code-security/dependabot/dependabot-version-updates
 
 version: 2
@@ -32,8 +32,8 @@ updates:
     # 理由: 本生态需要跟踪的是钉 SHA 的那批 action (供应链面), 而 action 的大版本
     # 升级通常只是宿主机运行时换代 (如 checkout v6 -> v7), 不需要改我们的代码;
     # 忽略大版本会让 SHA 长期停在旧版本, 反而累积供应链风险。
-    # (更正 2026-09-16: 原文写「本仓库的 action 全部按 SHA 钉死」, 实况是仅 5 个
-    #  action 钉 SHA, actions/* 官方系列用可变 tag —— 见文件头注释。)
+    # (R15 后: 全部 action 均已钉 SHA, 因此本生态的 PR 一定是「SHA + 注释」成对变更;
+    #  合并前需人工核对注释版本与 SHA 是否来自同一 tag。)
     # 实测该生态的 PR (#36 / #70 的 actions group) 在 rebase 后即可通过。
 
   # 后端 Python 依赖 —— 已改为「仅安全更新」(2026-09-16)
