@@ -37,17 +37,32 @@
 
 ## 4. 过程文档清点（按 ARCHIVE_POLICY 应归档，尚未归档）
 
-docs 根共 71 个 md，其中约 45 个属过程性计划 / 审计 / 总结：
+`docs/` **根目录**共 **73 个 md**（2026-12-18 在 `feat/m1-integration` `200692e` 上核实）。
+复算命令：`git -c core.quotepath=false ls-tree --name-only HEAD docs/ | grep -c '\.md$'`（= 73）。
+若省略 `core.quotepath=false`，8 个中文文件名会以带引号的八进制转义输出，`\.md$` 只数到 65 个。
+全树用 `git -c core.quotepath=false ls-tree -r --name-only HEAD docs/ | grep -c '\.md$'` = 608
+（与 `find docs -name '*.md'` 一致），其中 `docs/archive/` 占 464 个。
 
-- `P2_*_ROUND*_AUDIT.md`（17 个）、`*_PROMPT.md`（5+ 个）、`CODE_REVIEW_2026-1*.md`（2 个）、`2026-MM-DD_*`（3 个）；
-- 专项审计：`P2_23A_M13_AUDIT` / `P2_23B_FRONTEND_AUDIT` / `P2_31_TENANT_QUERY_AUDIT` / `P2_32_SSOT_DEDUP_AUDIT` / `ROUND_00_ALL_ROUNDS_AUDIT`；
-- 评估与报告：`performance-evaluation-report*`、`MODEL_TEST_REPORT_v1.15` / `ROLE_TEST_REPORT_v1.15`、`physiological-test-report`、`PRODUCT_EVALUATION_REPORT`、`upgrade_baseline_202607`、`S1-S8-coverage`；
-- 清单与杂项：`整改清单_*`、`金丝雀期间其他事情`、`UI_BEAUTIFY_PLAN`、`PERSONA_DESIGN`。
+根目录 73 个中，**20 个**属 §1–§3 已展开的现状层入口，其余 **53 个**属过程性计划 / 审计 / 总结：
 
-另有 ML 优化计划系列（`ML优化工作流设计_v4`、`模型性能综合评估与优化计划_v4`、`系统模型性能评估与优化综合报告`、`comprehensive_model_analysis_and_optimization_plan`）：是否仍是现行计划**待确认**，确认前不归档。
+- `P2_*_ROUND*_AUDIT.md`（17 个）、`*_PROMPT.md`（10 个）、`CODE_REVIEW_2026-1*.md`（2 个）、`2026-MM-DD_*`（3 个）、`ROUND_00_ALL_ROUNDS_AUDIT.md`（1 个）= 33 个；
+- 专项审计：`P2_23A_M13_AUDIT` / `P2_23B_FRONTEND_AUDIT` / `P2_31_TENANT_QUERY_AUDIT` / `P2_32_SSOT_DEDUP_AUDIT`（4 个）；
+- 评估与报告：`performance-evaluation-report*`（2）、`MODEL_TEST_REPORT_v1.15` / `ROLE_TEST_REPORT_v1.15`、`physiological-test-report`、`PRODUCT_EVALUATION_REPORT`、`upgrade_baseline_202607`、`S1-S8-coverage`（8 个）；
+- 清单与杂项：`整改清单_*`、`金丝雀期间其他事情`、`UI_BEAUTIFY_PLAN`、`PERSONA_DESIGN`（4 个）；
+- ML 优化计划系列（4 个）：`ML优化工作流设计_v4`、`模型性能综合评估与优化计划_v4`、`系统模型性能评估与优化综合报告`、`comprehensive_model_analysis_and_optimization_plan`。是否仍是现行计划**待确认**，确认前不归档。
+
+合计 33 + 4 + 8 + 4 + 4 = 53，与 73 − 20 对齐；`P2_*_AUDIT.md` 总数（含 4 个专项）为 21 个。
+归入 §1–§3 的 20 个为：`README`、`architecture`、`ARCHIVE_POLICY`、`AUDIT_REPORT`、`CAPACITY_PLANNING`、
+`COVERAGE_ROADMAP`、`DEMO_CHECKLIST`、`DEPLOYMENT_GUIDE`、`EMERGENCY_RUNBOOK`、
+`EVALUATION_INTEGRITY_REPORT`、`EVALUATION_TRUST_SUMMARY`、`FULL_AUDIT_REPORT`、`GATES_CONVENTION`、
+`ML_LEAKAGE_AUDIT`、`ML_LEAKAGE_REMEDIATION`、`model-evaluation-spec`、`RETENTION_REGISTRY`、
+`SECRET_SCAN_ALLOWLIST_2026-11-09`、`SECURITY_NPM_RISK_ACCEPTANCE`、`test-overview`。
 
 归档操作沿用 [archive/README.md](archive/README.md) 记录的批次流程（含相对链接修复清单）。
 
 ## 5. 仓库根入口
 
-[README.md](../README.md) · [CHANGELOG.md](../CHANGELOG.md)（`ROUND_NN` 条目，含 CI 读数）· [BASELINE.md](../BASELINE.md)（质量基线口径）
+[README.md](../README.md) · [CHANGELOG.md](../CHANGELOG.md)（`ROUND_NN` 条目，含 CI 读数）
+
+> `BASELINE.md`（质量基线口径）**当前树未提供**：仓库根目录与 `docs/` 下均无此文件。
+> 历史基线口径见归档件 [archive/2026-09/planning/BASELINE.md](archive/2026-09/planning/BASELINE.md)（v1.6 时期，仅供追溯，不代表当前基线）。

@@ -66,7 +66,7 @@
 
 | 槽位 | 现役产物 | 指标（口径见括号） | 证据路径 |
 |---|---|---|---|
-| 结构化 | LogisticRegression（Mendeley PHQ-9 真实数据） | F1=0.8955 / AUC=0.9174 / Acc=0.8811 | `backend/models/MODEL_REGISTRY.md` §1 |
+| 结构化 | LogisticRegression（Mendeley PHQ-9 真实数据） | F1=0.8955 / AUC=0.9174 / Acc=0.8811（**本报告 2026-10-19 口径**；当前注册表 §1 的可复算内部测试为 F1=0.8589 / AUC=0.9131，二者数据与切分不同，见 `backend/models/MODEL_REGISTRY.md` §1.1） | `backend/models/MODEL_REGISTRY.md` §1 |
 | 文本 | 双语 TF-IDF + LR | groupwise F1=**0.5864** / AUC=0.8437 / Brier=0.128（n=8379，threshold=0.5 行） | `docs/planning/backend_text_bilingual_v2_metrics.json` |
 | 生理 | MLP（input_dim=13） | F1=0.857 / AUC=0.958（基线） | `backend/models/MODEL_REGISTRY.md` §3 |
 | 融合 | 加权融合 + 危机词优先级规则 | 实验（n=1,275） | `backend/app/ml/fusion_engine.py` |
@@ -75,6 +75,11 @@
 | 停用开关 | kill switch（4 个预测端点，Redis + 内存降级） | 代码就绪 | `backend/app/core/kill_switch.py` |
 
 **关键观察**：
+- 结构化 `F1=0.8955` 是本报告（基准 `f1c4b4e`，2026-10-19）的 Mendeley PHQ-9 口径；
+  当前注册表 §1 的内部测试读数为 `F1=0.8589`（n=4,318，`data/processed/v1_23_external/test.csv`，
+  `current_models_metrics.json` 可复算）。两者**数据来源与切分不同**，本报告保留 0.8955 原文不改，
+  但不得把它当作当前生产口径，也不得与文本 0.5864 或注册表 0.8589 拼接成产品级指标
+  （详见 `backend/models/MODEL_REGISTRY.md` §1.1）。
 - 文本模态 groupwise F1 **0.5864** 才是泛化口径，而 JSON 内 `full_model_eval_on_zh` F1 **0.9972** 是样本内读数，**不可当泛化引用**（`P2_R14_PROJECT_CHARTER.md` §〇.5 已明示）。
 - 同一 JSON 存在**阈值口径不一致**：顶层 `"threshold": 0.3`，但其 `groupwise_ooF` 块的 recall=0.5375 / precision=0.645 / F1=0.5864 实际对应 `threshold_sweep_groupwise` 里的 **0.5** 行（0.3 行的 F1 为 0.5719）。→ 阈值来源需在注册前锁定并记录版本（§五 维度 10）。
 - `risk_thresholds.py` 的阈值注释只写"v1.16 校准后 / v1.20 重新校准"，**未给临床或统计依据**；同文件 docstring 记录了一个 P0-3 修复：曾因 `NaN >= 阈值` 恒为 False 导致"算不出来"被静默判为"无风险"，现改为显式抛 `NonFiniteRiskScoreError`。这既是工程亮点、也是"安全设计"的良好素材（§五 维度 7）。

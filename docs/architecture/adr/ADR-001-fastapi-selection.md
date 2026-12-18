@@ -33,7 +33,7 @@ Accepted
   - 原生 `async/await` 支持, 与 SQLAlchemy 2.0 async、asyncpg、aiosqlite 无缝配合 (见 ADR-002)。
   - 自动生成 OpenAPI 文档, 前端类型与契约测试可基于同一份 Schema 生成, 降低前后端联调成本。
   - Pydantic 类型安全贯穿请求校验、配置加载 (`app/core/config.py` 使用 `pydantic-settings`) 与数据序列化。
-  - 中间件机制清晰, 便于接入请求 ID 追踪、CSP 报告、限流 (`app/middleware/`)。
+  - 中间件机制清晰, 便于接入请求 ID 追踪、CSP 报告、限流 (`app/core/middlewares.py`)。
 - **负面**:
   - 生态不如 Django, 无内置 admin 后台与 ORM, 需自研管理接口 (`app/api/v1/admin.py`、`app/api/v1/admin_metrics.py`)。
   - 异步生态对部分第三方库兼容性需谨慎 (如 `python-magic`、`reportlab` 需放入线程池执行)。

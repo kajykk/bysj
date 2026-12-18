@@ -72,16 +72,20 @@
 ```
 backend/app/
 ├── api/v1/              # FastAPI 路由层 (23 个路由文件)
-├── core/                # 基础设施层 (33 个模块)
+├── core/                # 基础设施层 (33 个模块；ASGI 中间件在 core/middlewares.py)
 ├── models/              # SQLAlchemy ORM (10 个文件, 30+ 张表)
 ├── schemas/             # Pydantic 请求/响应 Schema (15 个文件)
 ├── services/            # 业务服务层 (29 个服务)
 ├── ml/                  # 机器学习模块 (27 个文件)
 ├── tasks/               # Celery 异步任务 (4 个文件)
 ├── monitoring/          # 告警生命周期管理 (7 个模块)
-├── middleware/          # ASGI 中间件 (3 个: monitoring/security/xss)
 └── main.py              # 应用入口 + lifespan 管理
 ```
+
+> 中间件没有独立的 `backend/app/middleware/` 目录：`request_id` / `metrics` /
+> `security_headers` / `error_sanitizer` 四个 ASGI 中间件均在 `app/core/middlewares.py`，
+> 于 `app/main.py` 通过 `app.middleware("http")` 注册；CSP 报告接收端点在
+> `app/api/csp_report.py`。
 
 ### 2.2 核心基础设施模块 (app/core/)
 

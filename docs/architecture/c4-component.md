@@ -26,10 +26,11 @@ graph TD
         Browser["浏览器<br/>(学生/咨询师/管理员)"]
     end
 
-    subgraph Middleware["中间件层 (middleware/)"]
-        MW_Monitor["monitoring.py<br/>请求指标/链路追踪"]
-        MW_Security["security.py<br/>JWT 校验/CSRF/安全头"]
-        MW_XSS["xss.py<br/>XSS 输入过滤"]
+    subgraph Middleware["中间件层 (core/middlewares.py)"]
+        MW_Monitor["metrics_middleware<br/>请求指标/链路追踪"]
+        MW_Security["security_headers_middleware<br/>安全响应头/CSP"]
+        MW_RequestID["request_id_middleware<br/>请求 ID/追踪上下文"]
+        MW_Sanitizer["error_sanitizer_middleware<br/>错误响应脱敏"]
     end
 
     subgraph API["API 路由层 (api/v1/ - 33 个路由模块)"]
@@ -106,10 +107,11 @@ graph TD
         MON_Notifier["notifier.py<br/>多渠道通知"]
     end
 
-    Browser -->|HTTP/WS| MW_Monitor
-    MW_Monitor --> MW_Security
-    MW_Security --> MW_XSS
-    MW_XSS --> API_Auth
+    Browser -->|HTTP/WS| MW_RequestID
+    MW_RequestID --> MW_Security
+    MW_Security --> MW_Monitor
+    MW_Monitor --> MW_Sanitizer
+    MW_Sanitizer --> API_Auth
 
     API_Auth --> SVC_Auth
     API_Risk --> SVC_Risk
@@ -185,20 +187,21 @@ graph TD
     class ORM_User,ORM_Risk,ORM_Assessment,ORM_Intervention,ORM_Others modelLayer
     class TASK_PDF,TASK_Training,TASK_Anomaly,TASK_Observability,TASK_Scheduler taskLayer
     class MON_Alerting,MON_Dedup,MON_Escalation,MON_Notifier monLayer
-    class MW_Monitor,MW_Security,MW_XSS mwLayer
+    class MW_RequestID,MW_Security,MW_Monitor,MW_Sanitizer mwLayer
 ```
 
 ---
 
 ## 3. 模块清单
 
-### 3.1 中间件层 (middleware/)
+### 3.1 中间件层 (core/middlewares.py)
 
 | 模块 | 职责 | 关键特性 |
 |---|---|---|
-| `monitoring.py` | 请求指标采集、分布式链路追踪 | 记录请求耗时/状态码；注入 request_id |
-| `security.py` | JWT 校验、CSRF 防护、安全响应头 | Bearer Token 验证；CSP/HSTS/XSS-Protection |
-| `xss.py` | XSS 输入过滤、CSP 报告接收 | 对用户输入做 HTML 转义；接收 `/csp-report` |
+| `metrics_middleware` | 请求指标采集、分布式链路追踪 | 记录请求耗时/状态码；注入 request_id |
+| `security_headers_middleware` | 安全响应头（CSP/HSTS 等） | 统一注入安全头；CSP 报告由 `api/csp_report.py` 接收 |
+| `request_id_middleware` | 请求 ID 与追踪上下文 | 生成/透传 request_id，绑定 trace |
+| `error_sanitizer_middleware` | 未捕获异常与限流响应的错误体脱敏 | 最后一道响应体脱敏 |
 
 ### 3.2 API 路由层 (api/v1/ - 33 个路由模块)
 

@@ -27,7 +27,7 @@
 | 文档 | 适用场景 |
 |------|---------|
 | [../DEPLOYMENT_GUIDE.md](../DEPLOYMENT_GUIDE.md) | 部署流程与检查清单 |
-| [../planning/v1.15-launch-readiness/ROLLBACK_PLAN.md](../planning/v1.15-launch-readiness/ROLLBACK_PLAN.md) | 版本回滚流程 |
+| [../archive/2026-09/planning/v1.15-launch-readiness/ROLLBACK_PLAN.md](../archive/2026-09/planning/v1.15-launch-readiness/ROLLBACK_PLAN.md) | 版本回滚流程（v1.15 时期，已归档；现行回滚以 `DEPLOYMENT_GUIDE.md` 为准） |
 
 ---
 

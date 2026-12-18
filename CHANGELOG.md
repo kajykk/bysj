@@ -11,6 +11,20 @@
 
 ## [Unreleased]
 
+### 2026-12-18 · M1 合并（`feat/m1-integration` `200692e`）：文档口径统一与已知限制汇总
+
+- **文档索引**：更正 `docs/README.md` §4 的过程文档计数——`docs/` 根目录实际 **73 个 md**（`git -c core.quotepath=false ls-tree --name-only HEAD docs/ | grep -c '\.md$'`；默认 `core.quotepath` 下 8 个中文文件名带引号转义，粗筛会误得 65 个），其中 53 个属过程性文档、20 个属现状层入口；`P2_*_AUDIT.md` 为 21 个、`*_PROMPT.md` 为 10 个。§5 的 `BASELINE.md` 标注为**当前树未提供**，历史基线指向归档件。
+- **断链修复**：`BASELINE.md`、`ops/CANARY_RELEASE_RUNBOOK.md` 的部署/应急手册、`ops/README.md` 的回滚计划、`ops/secrets-rotation-sop.md` 与 `security/dependency-scan.md` 的基线计划、`architecture.md` 与 `architecture/c4-component.md` 的 `middleware/` 目录、`test-overview.md` 的测试报告产物链接，均改为实际存在的文件或“运行期生成/未提供”的明确标注。核实 `backend/app/monitoring/` **存在**（7 个模块），实际缺失的是 `backend/app/middleware/`；中间件实现位于 `app/core/middlewares.py`（4 个 ASGI 中间件）。
+- **测试总览**：重写 `docs/test-overview.md`，按当前事实记录 438 个后端 `test_*.py`、133 个前端 `*.test.ts`、13 个 Playwright `*.spec.ts`、契约快照 196 paths / 147 schemas，并新增 M1 的 R01–R10 测试对照表与“未验证/限制”章节。
+- **模型指标口径**：`backend/models/MODEL_REGISTRY.md` 新增 §1.1，明确 `F1=0.8589 / AUC=0.9131`（当前 v1.23 内部测试，n=4,318，`current_models_metrics.json` 可复算）与 `F1=0.8955 / AUC=0.9174`（P2-R15 在 `f1c4b4e` 的 Mendeley PHQ-9 口径，当前仓库无可复算产物）来自不同数据与切分，**不强行统一**；`docs/planning/P2_R15_CLINICAL_READINESS.md` §3.1 与 `docs/DEMO_CHECKLIST.md` 同步标注。
+- **数字自检**：`check_portfolio_numbers.py` 复跑后由 4/21 不一致修至 **21/21 一致**。按脚本现场复算更新 `README.md`：REST 端点 212→**216**（M1 新增 4 条 Excel 异步导出路径，OpenAPI 192→196 paths）、业务服务文件 70→**71**（新增 `services/account_invariants.py`）、核心模块文件 81→**83**；表数 39、ML 模块 29、API 路由文件 50、compose 服务 9 不变。
+- **M1 未验证项汇总（与既有条目一致，不重复计数）**：
+  - **PG15 未实跑**：`migration-tests.yml` 新增 PostgreSQL 15.12 job，但本机无 PG15/Docker，仅以 PGlite（PG 19 内核）与 SQLite 验证；PG 上 `init_db.py` 全流程未跑通。
+  - **torch/transformers 等 ML 用例未执行**：最小依赖环境缺 `torch`/`transformers`，`tests/api + tests/services + tests/unit + tests/ml` 有 6 例既有实验训练/评估用例失败，`tests/gates` 另有 3 例因缺 `torch`/`asyncpg` 失败。
+  - **contract 未运行**：缺 `schemathesis` 与 Redis 环境，仅同步 `openapi.json` 快照（196 paths / 147 schemas），未执行 `tests/contract/`。
+  - **CI 待确认**：上述 PG15 job 与 M1 全量流水线尚未在远端 CI 实跑确认；`tests/gates` 记录为 228P/5F（P1 运行）与 229P/4F（P0 运行）两次结果，其中 #34/#35 为审计文档计数棘轮基线偏移，按纪律**未放宽断言、未改历史审计数字**。现场复算依据：`#34` 用 `TestP234RaiseClassificationSynced._classify()` 同口径，基线 `def1c84` 为 `HTTPException=227 / ServiceError=40 / other_raise=403`，M1 为 `231 / 40 / 406`，而 `P2_11_ROUND11_AUDIT.md` 最后登记为 `225 / 40 / 396`；`#35` 用 `scan_p2_35_batch6.py` + `classify_p2_35_batch6.py` 同口径，基线为 `X=125 / D=24 / V=2 / 总 358`，M1 为 `X=127 / D=24 / V=3 / 总 361`，闸门钉的是 `X=122 / V=2 / D=23 / 总 354`。
+  - **M1 前端缺测试读数**：P0/P1 前端合并未在 CHANGELOG 记录 vitest/typecheck/e2e 结果；最近全量为 2026-12-06 的 129 files / 1572 passed / 4 skipped（早于 M1），M1 分支现有 133 个前端测试文件，需 push 后以 CI 读数为准。
+
 ### 2026-12-18 · R10：Alembic 空库基线重建与回放闸门
 
 - **一次性基线**：新增 `backend/alembic/versions/0001_baseline_schema.py`（39 张业务表、全部命名 CheckConstraint、部分唯一索引与表达式索引），由 `Base.metadata` autogenerate 后人工固定。迁移文件不 `import app.*`：`EncryptedString` 展开为等价 `sa.String(length=...)`；`server_default` 统一为 `CURRENT_TIMESTAMP`（autogenerate 原样产出的 `now()` 在 SQLite 上无此函数，插入即报 `unknown function: now()`，本地实测）。空库 `alembic upgrade head` 退出码 0，`alembic current` 与 `heads` 一致，`alembic check` 无新增操作。

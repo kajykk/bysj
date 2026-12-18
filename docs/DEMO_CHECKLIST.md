@@ -35,7 +35,7 @@ npx playwright test                          # 17 spec（含 alerting-e2e 12 步
 ## 4. 口径一页纸（被追问时直接念）
 
 - 版本 SSOT：`backend/app/core/config.py`（app 3.1.0，镜像 tag 同值）。
-- 生产模型 = 结构化 LR v1.23（F1 0.8955/AUC 0.9174）；论文选型 = CatBoost；
+- 生产模型 = 结构化 LR v1.23（注册表口径 F1 0.8589/AUC 0.9131；`0.8955/0.9174` 为 P2-R15 历史 Mendeley 口径，勿混用，见 `backend/models/MODEL_REGISTRY.md` §1.1）；论文选型 = CatBoost；
   其余（GBDT m1/TF-IDF+LR/MLP/融合m4/BERT ONNX）= 实验基线。详见 `backend/models/MODEL_REGISTRY.md`。
 - 不做、为什么：Phase 5 UI 重组与 physiological-multimodal 为 deferred/wontfix（见归档），
   GBDT m1 因低于 LR 基线未投产（诚实记录）。
