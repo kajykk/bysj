@@ -110,11 +110,12 @@
     </el-table>
     <div class="table-footer">
       <el-pagination
+        ref="pagerRef"
         v-model:current-page="misclassifiedCurrentPage"
         v-model:page-size="misclassifiedPageSize"
         small
         background
-        layout="prev, pager, next, sizes, total"
+        :layout="paginationLayout"
         :total="filteredMisclassifiedRows.length"
         :page-sizes="[5, 10, 20]"
       />
@@ -123,13 +124,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { refDebounced } from '@/utils/debounce'
 import type { PredictionSample } from './sharedChartUtils'
 import { downloadBlob, csvEscape } from '@/utils/exportUtils'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import { labelPageSizeSelect } from '@/utils/paginationA11y'
 
 const { t } = useI18n()
+const { isMobile } = useBreakpoint()
+const pagerRef = ref()
+// R14：小屏去掉 sizes/total，避免分页在 375px 横向溢出
+const paginationLayout = computed(() =>
+  isMobile.value ? 'prev, pager, next' : 'prev, pager, next, sizes, total'
+)
+const applyPagerA11y = () => {
+  nextTick(() => labelPageSizeSelect(pagerRef.value, t('common.pageSizeAria')))
+}
+watch(paginationLayout, applyPagerA11y)
+onMounted(applyPagerA11y)
 
 const props = defineProps<{
   sampleRows: PredictionSample[]

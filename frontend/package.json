@@ -23,6 +23,8 @@
     "format:check": "prettier --check .",
     "lighthouse": "lighthouse http://localhost:5173 --output=html --output-path=./lighthouse-report.html",
     "lighthouse:ci": "lighthouse http://localhost:5173 --output=json --output-path=./lighthouse-report.json --chrome-flags='--headless --no-sandbox'",
+    "audit:lighthouse": "node scripts/lighthouse-baseline.mjs",
+    "audit:mobile": "node scripts/mobile-layout-audit.mjs",
     "perf:audit": "npm run build && npm run lighthouse:ci"
   },
   "dependencies": {

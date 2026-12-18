@@ -24,6 +24,10 @@ confirm: 'Confirm',
     query: 'Search',
     // ISS-087 fix: PageTable selected count display
     selectedCount: '{count} selected',
+    // R14 a11y: accessible name for progress bars (el-progress has no built-in label)
+    progressAria: '{label}: {percent}%',
+    // R14 a11y: accessible name for the pagination page-size select
+    pageSizeAria: 'Rows per page',
     exportSuccess: 'Export successful',
     exportFailed: 'Export failed',
     exportPdf: 'Export PDF',
@@ -115,6 +119,7 @@ appTitle: 'Mental Health Alert Platform',
     newWarningCount: '{count} new warnings, click to view',
     unreadCount: '{count} unread',
     userMenuAria: '{name}, {role}, click to open user menu',
+    breadcrumbAria: 'Breadcrumb',
     userMenuSettings: 'Settings',
     userMenuTheme: 'Toggle Theme',
     userMenuOnboarding: 'View Onboarding',

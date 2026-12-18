@@ -23,6 +23,7 @@
         :percentage="plan.progress"
         :stroke-width="16"
         :text-inside="true"
+        :aria-label="t('common.progressAria', { label: t('userIntervention.progressLabel'), percent: plan.progress })"
       />
     </div>
     <div

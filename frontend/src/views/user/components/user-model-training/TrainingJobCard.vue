@@ -18,6 +18,7 @@
     <el-progress
       :percentage="activeJob.progress || 0"
       :status="activeJob.status === 'failed' ? 'exception' : activeJob.status === 'completed' ? 'success' : undefined"
+      :aria-label="t('common.progressAria', { label: t('userModelTraining.progressAria'), percent: activeJob.progress || 0 })"
     />
     <el-descriptions
       :column="3"

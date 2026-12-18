@@ -316,6 +316,7 @@ onUnmounted(() => { stopPolling(); stopExcelPolling() })
         v-if="currentJob"
         :percentage="currentJob.progress"
         :status="currentJob.status === 'failed' ? 'exception' : 'success'"
+        :aria-label="t('common.progressAria', { label: t('reports.progress'), percent: currentJob.progress })"
       />
       <el-button
         v-if="currentJob?.status === 'completed'"
@@ -347,7 +348,10 @@ onUnmounted(() => { stopPolling(); stopExcelPolling() })
           :label="t('reports.progress')"
         >
           <template #default="{ row }">
-            <el-progress :percentage="row.progress" />
+            <el-progress
+              :percentage="row.progress"
+              :aria-label="t('common.progressAria', { label: t('reports.progress'), percent: row.progress })"
+            />
           </template>
         </el-table-column>
         <el-table-column
@@ -438,6 +442,7 @@ onUnmounted(() => { stopPolling(); stopExcelPolling() })
         <el-progress
           :percentage="excelJob.progress ?? 0"
           :status="excelJob.status === 'failed' ? 'exception' : undefined"
+          :aria-label="t('common.progressAria', { label: t('reports.batchExcel'), percent: excelJob.progress ?? 0 })"
         />
         <el-alert
           v-if="excelJob.status === 'failed' && (excelJob.error || excelError)"

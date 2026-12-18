@@ -83,6 +83,9 @@ const PROFILES = [
       '/admin/observability',
       '/admin/monitoring',
       '/admin/model-training',
+      // Phase 4 P1（M1）：内容治理与运营看板
+      '/admin/content-governance',
+      '/admin/ops-dashboard',
       '/admin/canary',
       '/admin/settings',
     ],
@@ -190,15 +193,28 @@ async function runVariant(variant) {
     await context.addInitScript(
       ({ role }) => {
         try {
-          const user = {
-            id: 1,
-            username: 'probe',
-            role,
-            tenant_id: 1,
-            permissions: [],
-          }
-          localStorage.setItem('user', JSON.stringify(user))
-          sessionStorage.setItem('token', 'probe-token')
+          // R14 修复：登录态种子需满足前端鉴权契约（utils/authStorage.ts）
+          // token 必须是可解出 role 的 JWT（路由守卫 fail-closed），
+          // user 只保留白名单字段（多字段会被判为非法并清空，导致全部跳 /login）。
+          const b64 = (o) =>
+            btoa(JSON.stringify(o)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+          const token =
+            b64({ alg: 'HS256', typ: 'JWT' }) +
+            '.' +
+            b64({ sub: '1', role, exp: Math.floor(Date.now() / 1000) + 86400 }) +
+            '.sig'
+          localStorage.setItem(
+            'user',
+            JSON.stringify({
+              id: 1,
+              username: 'probe',
+              nickname: 'Probe',
+              role,
+              must_change_password: false,
+            })
+          )
+          localStorage.setItem(`dws:onboarding:completed:${role}:v1`, 'true')
+          sessionStorage.setItem('token', token)
           sessionStorage.setItem('token_expiry', String(Date.now() + 3600_000))
         } catch {}
         window.__cspViolations = []
@@ -305,7 +321,7 @@ allV.forEach((r) => {
 // 自检：确认每条路由真的渲染了（否则"零违规"是 404 造成的假绿）
 const notRendered = A.rows.filter((r) => r.bodyLen < 30 || r.finalUrl !== r.route)
 console.log('\n路由渲染自检（A 档）：')
-if (!notRendered.length) console.log('  全部 19 条路由均已渲染且 URL 未跳转')
+if (!notRendered.length) console.log(`  全部 ${A.rows.length} 条路由均已渲染且 URL 未跳转`)
 notRendered.forEach((r) =>
   console.log(`  !! ${r.route} 未渲染: finalUrl=${r.finalUrl} bodyLen=${r.bodyLen}`)
 )

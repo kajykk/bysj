@@ -77,10 +77,13 @@
           :disabled="!layout.sidebarCollapsed"
           placement="right"
         >
+          <!-- R14 a11y：折叠态 title 插槽不可见，el-menu-item 会失去可访问名
+               （Lighthouse aria-command-name）。显式 aria-label 同时覆盖展开/折叠两态。 -->
           <el-menu-item
             :index="item.path"
             :data-tour="item.tourTarget"
             :class="{ 'has-badge': item.badge }"
+            :aria-label="t(item.titleKey)"
           >
             <el-icon v-if="item.icon">
               <AppIcon :name="item.icon" />

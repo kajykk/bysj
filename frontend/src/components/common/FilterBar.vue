@@ -36,4 +36,25 @@ const { t } = useI18n()
 .filter-bar {
   margin-bottom: var(--spacing-md);
 }
+
+/* R14 移动端修复：筛选项（尤其 daterange 默认 360px 宽）在 375px 会溢出容器。
+   小屏下每项独占一行，控件宽度收敛到 100%。 */
+@media (max-width: 768px) {
+  .filter-bar :deep(.el-form-item) {
+    display: flex;
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .filter-bar :deep(.el-form-item__content) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .filter-bar :deep(.el-select),
+  .filter-bar :deep(.el-input),
+  .filter-bar :deep(.el-date-editor) {
+    width: 100% !important;
+  }
+}
 </style>

@@ -44,6 +44,7 @@
             :stroke-width="6"
             :show-text="true"
             :duration="0.3"
+            :aria-label="`${getTaskTitle(task.job_type)} ${getStatusText(task.status)} ${task.progress}%`"
           />
           <div
             v-if="task.status === 'failed' && task.error"
@@ -191,6 +192,22 @@ function dismissTask(jobId: string) {
   overflow: hidden;
 }
 
+/* R14 移动端修复：340px 浮层在 375px 屏上会遮住页面底部操作区，
+   改为贴底通栏并限制高度（列表内部滚动），减少遮挡面积。 */
+@media (max-width: 768px) {
+  .task-progress-notification {
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+  }
+
+  .task-progress-list {
+    max-height: 30vh;
+  }
+}
+
 .task-progress-header {
   display: flex;
   align-items: center;
@@ -260,7 +277,10 @@ function dismissTask(jobId: string) {
   }
 
   &.status--completed {
-    color: var(--success-color);
+    /* R14 对比度修复：--success-color (#5a9e3a) 在 --success-light (#eef5e8)
+       背景上仅 2.95:1，12px 文本需 4.5:1。改用 --success-strong（浅色 5.8:1，
+       深色主题下为 #a5d595，在 #16240f 上同样达标）。 */
+    color: var(--success-strong);
   }
 
   &.status--failed {

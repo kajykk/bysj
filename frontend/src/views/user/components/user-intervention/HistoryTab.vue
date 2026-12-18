@@ -64,6 +64,7 @@
             :percentage="row.completion_rate"
             :stroke-width="8"
             :show-text="true"
+            :aria-label="t('common.progressAria', { label: t('userIntervention.colCompletionRate'), percent: row.completion_rate })"
           />
         </template>
       </el-table-column>

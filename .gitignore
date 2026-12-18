@@ -108,6 +108,9 @@ frontend/playwright-report/
 frontend/test-results/
 frontend/lighthouse*.report.*
 frontend/lighthouse*.json
+# R14 审计输出（可随时用 npm run audit:* 重新生成，不入库）
+frontend/lighthouse-baseline/
+frontend/mobile-layout-audit/
 
 # SQLite databases
 *.db

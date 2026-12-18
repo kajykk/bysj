@@ -65,6 +65,7 @@
         @update:page-size="onPageSizeChange"
       >
         <el-table-column
+          v-if="!isMobile"
           prop="id"
           :label="t('adminContentGovernance.colId')"
           width="76"
@@ -115,6 +116,7 @@
           </template>
         </el-table-column>
         <el-table-column
+          v-if="!isMobile"
           :label="t('adminContentGovernance.colCreatedAt')"
           min-width="170"
         >
@@ -126,7 +128,7 @@
           v-if="canManage"
           :label="t('common.actions')"
           width="220"
-          fixed="right"
+          :fixed="isMobile ? false : 'right'"
         >
           <template #default="{ row }">
             <el-button
@@ -166,7 +168,7 @@
           v-else
           :label="t('common.actions')"
           width="130"
-          fixed="right"
+          :fixed="isMobile ? false : 'right'"
         >
           <template #default="{ row }">
             <el-button
@@ -344,11 +346,14 @@ import { useAuthStore } from '@/stores/auth'
 import { isAdminRole } from '@/utils/roles'
 import { normalizeHttpErrorInfo } from '@/utils/httpError'
 import { showHttpFeedback } from '@/utils/httpFeedback'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 
 type ActionType = 'review' | 'takedown' | 'restore'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+// R14 移动端：小屏隐藏 ID/创建时间并取消操作列固定，避免固定列遮住内容摘要
+const { isMobile } = useBreakpoint()
 // 路由守卫已拦截非管理员；页面内再收一道，避免按钮误渲染
 const canManage = computed(() => isAdminRole(auth.role))
 

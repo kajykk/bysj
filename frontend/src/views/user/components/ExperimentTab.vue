@@ -62,6 +62,7 @@
             </el-form-item>
             <el-form-item :label="t('experimentAssess.trainRatioLabel')">
               <el-slider
+                ref="trainRatioSlider"
                 v-model="experimentForm.train_ratio"
                 :min="0.5"
                 :max="0.9"
@@ -71,6 +72,7 @@
             </el-form-item>
             <el-form-item :label="t('experimentAssess.valRatioLabel')">
               <el-slider
+                ref="valRatioSlider"
                 v-model="experimentForm.val_ratio"
                 :min="0.05"
                 :max="0.3"
@@ -80,6 +82,7 @@
             </el-form-item>
             <el-form-item :label="t('experimentAssess.testRatioLabel')">
               <el-slider
+                ref="testRatioSlider"
                 v-model="experimentForm.test_ratio"
                 :min="0.05"
                 :max="0.3"
@@ -131,6 +134,7 @@
                 <el-progress
                   :percentage="experimentProgress"
                   :status="experimentProgress >= 100 ? 'success' : undefined"
+                  :aria-label="t('common.progressAria', { label: t('experimentAssess.progressLabel', { action: experimentActionLabel }), percent: experimentProgress })"
                 />
               </div>
             </el-form-item>
@@ -237,11 +241,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { modelApi, type CompareResult } from '@/api/modelApi'
 import { normalizeHttpError } from '@/utils/errorPolicy'
+import { labelSliderNumberInput } from '@/utils/sliderA11y'
 import LossChart from './experiment-charts/LossChart.vue'
 import AccuracyChart from './experiment-charts/AccuracyChart.vue'
 import CompareChart from './experiment-charts/CompareChart.vue'
@@ -251,6 +256,16 @@ import MisclassifiedTable from './experiment-charts/MisclassifiedTable.vue'
 import type { CompareItem } from './experiment-charts/sharedChartUtils'
 
 const { t } = useI18n()
+
+// R14 a11y：show-input 渲染的内部数字输入框需补可访问名
+const trainRatioSlider = ref()
+const valRatioSlider = ref()
+const testRatioSlider = ref()
+onMounted(() => {
+  labelSliderNumberInput(trainRatioSlider.value, t('experimentAssess.trainRatioLabel'))
+  labelSliderNumberInput(valRatioSlider.value, t('experimentAssess.valRatioLabel'))
+  labelSliderNumberInput(testRatioSlider.value, t('experimentAssess.testRatioLabel'))
+})
 
 // R04：实验能力仅管理员可用（后端实验/训练端点要求 admin.predict.audit）。
 // 页面侧用 useModelTrainingData 的 canTrain 传入；非管理员时入口一律禁用。

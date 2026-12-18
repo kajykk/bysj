@@ -24,6 +24,7 @@
           <el-select
             v-model="filterStatus"
             :placeholder="t('counselorReviews.filterStatusPlaceholder')"
+            :aria-label="t('counselorReviews.filterStatusLabel')"
             clearable
           >
             <el-option
@@ -48,6 +49,7 @@
           <el-select
             v-model="filterPriority"
             :placeholder="t('counselorReviews.filterPriorityPlaceholder')"
+            :aria-label="t('counselorReviews.filterPriorityLabel')"
             clearable
           >
             <el-option
@@ -205,13 +207,14 @@
         </el-table-column>
       </el-table>
 
-      <!-- 分页 -->
+      <!-- 分页：R14 移动端收敛（<768px 去掉 total/sizes，避免 375px 横向挤压） -->
       <el-pagination
+        ref="pagerRef"
         v-model:current-page="page"
         v-model:page-size="pageSize"
         :total="total"
         :page-sizes="[10, 20, 50]"
-        layout="total, sizes, prev, pager, next"
+        :layout="paginationLayout"
         style="margin-top: 16px; justify-content: flex-end"
         @change="loadReviews"
       />
@@ -265,7 +268,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Refresh } from '@element-plus/icons-vue'
@@ -277,10 +280,21 @@ import ReviewStatsCard from './components/counselor-reviews/ReviewStatsCard.vue'
 import { formatDate } from '@/utils/formatUtils'
 import { isAdminRole } from '@/utils/roles'
 import { useListQuery } from '@/composables/useListQuery'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import { labelPageSizeSelect } from '@/utils/paginationA11y'
 
 const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
+const { isMobile } = useBreakpoint()
+const pagerRef = ref()
+// R14：小屏去掉 total/sizes，避免分页在 375px 横向溢出
+const paginationLayout = computed(() =>
+  isMobile.value ? 'prev, pager, next' : 'total, sizes, prev, pager, next'
+)
+watch(paginationLayout, () => {
+  nextTick(() => labelPageSizeSelect(pagerRef.value, t('common.pageSizeAria')))
+})
 
 // AUDIT-2026-10-01：管理员与咨询师共用本页，但操作语义不同——
 // 咨询师是「领取」（后端会校验学生绑定关系），管理员是「指定分配」给某位咨询师。
@@ -486,6 +500,7 @@ const getStatusLabel = (status: string) => {
 onMounted(() => {
   loadReviews()
   loadStats()
+  nextTick(() => labelPageSizeSelect(pagerRef.value, t('common.pageSizeAria')))
 })
 </script>
 

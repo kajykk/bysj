@@ -65,11 +65,14 @@
         />
       </el-form-item>
       <el-form-item :label="t('userModelTraining.formLabelEpochs')">
+        <!-- R14 a11y：el-input-number 不注册 el-form-item 的 label for，
+             内部 spinbutton 需显式 aria-label -->
         <el-input-number
           v-model="form.epochs"
           :min="1"
           :max="100"
           :step="1"
+          :aria-label="t('userModelTraining.formLabelEpochs')"
         />
       </el-form-item>
       <el-form-item :label="t('userModelTraining.formLabelBatchSize')">
@@ -78,6 +81,7 @@
           :min="1"
           :max="256"
           :step="1"
+          :aria-label="t('userModelTraining.formLabelBatchSize')"
         />
       </el-form-item>
       <el-form-item :label="t('userModelTraining.formLabelLearningRate')">
@@ -87,6 +91,7 @@
           :max="1"
           :step="0.00001"
           :precision="6"
+          :aria-label="t('userModelTraining.formLabelLearningRate')"
         />
       </el-form-item>
     </el-form>

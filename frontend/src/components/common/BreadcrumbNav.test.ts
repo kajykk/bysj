@@ -1,44 +1,49 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
+import zhCN from '@/i18n/locales/zh-CN'
 
-describe('BreadcrumbNav - 8.1.1 公共组件测试覆盖', () => {
-  it('应始终包含首页', () => {
-    const breadcrumbs = [{ title: '首页', path: '/' }]
-    expect(breadcrumbs[0].title).toBe('首页')
-    expect(breadcrumbs[0].path).toBe('/')
+/**
+ * R14 回归：面包屑必须渲染 i18n 译文，而不是路由 meta.title 里的 key。
+ * 改前页面顶部实际显示 `nav.admin.opsDashboard` 这类原始 key。
+ */
+const matched = vi.hoisted(() => [
+  { path: '/admin', meta: { title: 'nav.admin.home' } },
+  { path: '/admin/ops-dashboard', meta: { title: 'nav.admin.opsDashboard' } },
+])
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ matched }),
+}))
+
+async function mountBreadcrumb() {
+  const { default: BreadcrumbNav } = await import('./BreadcrumbNav.vue')
+  const i18n = createI18n({
+    legacy: false,
+    locale: 'zh-CN',
+    messages: { 'zh-CN': zhCN },
+  })
+  return mount(BreadcrumbNav, { global: { plugins: [i18n] } })
+}
+
+describe('BreadcrumbNav - R14 可访问性与 i18n', () => {
+  it('渲染译文而非 i18n key', async () => {
+    const wrapper = await mountBreadcrumb()
+    const text = wrapper.text()
+    expect(text).toContain('首页')
+    expect(text).toContain('运营看板')
+    expect(text).not.toContain('nav.admin.opsDashboard')
   })
 
-  it('最后一个面包屑不应有链接', () => {
-    const breadcrumbs = [
-      { title: '首页', path: '/' },
-      { title: '用户管理', path: '/admin/users' }
-    ]
-    const lastIndex = breadcrumbs.length - 1
-
-    expect(lastIndex).toBe(1)
-    expect(breadcrumbs[lastIndex].title).toBe('用户管理')
+  it('为面包屑容器提供可访问名', async () => {
+    const wrapper = await mountBreadcrumb()
+    expect(wrapper.find('.breadcrumb-nav').attributes('aria-label')).toBe('面包屑导航')
   })
 
-  it('非最后一个面包屑应有链接', () => {
-    const breadcrumbs = [
-      { title: '首页', path: '/' },
-      { title: '用户管理', path: '/admin/users' },
-      { title: '详情', path: '/admin/users/1' }
-    ]
-
-    expect(breadcrumbs[0].path).toBe('/')
-    expect(breadcrumbs[1].path).toBe('/admin/users')
-  })
-
-  it('应过滤没有 title 的路由', () => {
-    const matched = [
-      { path: '/', meta: { title: '首页' } },
-      { path: '/admin', meta: {} },
-      { path: '/admin/users', meta: { title: '用户管理' } }
-    ]
-
-    const filtered = matched.filter((r) => r.meta?.title)
-    expect(filtered).toHaveLength(2)
-    expect(filtered[0].meta.title).toBe('首页')
-    expect(filtered[1].meta.title).toBe('用户管理')
+  it('meta.title 不是 i18n key 时按原文回退', async () => {
+    matched.push({ path: '/legacy', meta: { title: '历史页面' } })
+    const wrapper = await mountBreadcrumb()
+    expect(wrapper.text()).toContain('历史页面')
+    matched.pop()
   })
 })

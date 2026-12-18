@@ -75,6 +75,7 @@
         :stroke-width="14"
         :text-inside="true"
         :format="(p: number) => p + t('userDashboard.scoreUnit')"
+        :aria-label="t('common.progressAria', { label: t('userDashboard.riskStatusTitle'), percent: riskReport.risk_score })"
       />
       <div class="risk-meta">
         <span class="trend-label">
@@ -82,11 +83,13 @@
           <el-icon
             v-if="riskReport.trend === 'up'"
             color="var(--danger-color)"
+            role="img"
             :aria-label="t('userDashboard.trendUp')"
           ><AppIcon name="arrow-up" /></el-icon>
           <el-icon
             v-else-if="riskReport.trend === 'down'"
             color="var(--success-color)"
+            role="img"
             :aria-label="t('userDashboard.trendDown')"
           ><AppIcon name="arrow-down" /></el-icon>
           <span v-else>{{ t('userDashboard.trendStable') }}</span>
