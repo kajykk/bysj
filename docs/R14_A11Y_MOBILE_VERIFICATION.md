@@ -174,7 +174,7 @@
 1. **iOS / Android 真机：未验证。** 本环境没有真机或云真机，未执行 Safari/Chrome 真机测试；不提供任何真机结论。移动端结论仅代表 Chromium 视口模拟。
 2. **真实后端联调：未执行。** 基线使用登录态种子 + API 桩数据；真实鉴权、真实数据量、真实 WebSocket 对布局与性能的影响未覆盖。
 3. **截图产物：未重新生成。** `frontend/public/screenshots/` 下的 PNG 需要真实后端与 `E2E_*` 账号才能产出；本轮只更新了截图脚本清单，未伪造新图。
-4. **`td-has-header`（`/admin/content-governance`）：未修复。** Element Plus 将表头与表体渲染为两个 `<table>`，表体单元格没有同表 `<th>`，axe 因此判定缺少表头关联；Lighthouse 该类目权重为 0，类目分仍为 1.00。彻底修复需要替换表格渲染或注入表头语义，超出本轮「表单标签/aria/对比度/键盘」范围，已记录为已知问题。
+4. **`td-has-header`（`/admin/content-governance`）：本轮确认不修复，仅保留说明。** Element Plus 将表头与表体渲染为两个 `<table>`，表体单元格没有同表 `<th>`，axe 因此判定缺少表头关联；Lighthouse 该类目权重为 0，类目分仍为 1.00。彻底修复需要替换表格渲染或注入表头语义，超出本轮「表单标签/aria/对比度/键盘」范围，作为已知问题记录，后续随组件升级或表格重构处理。
 5. **键盘全链路走查：部分覆盖。** 已确认全局 `:focus-visible` 样式与既有 `SkipLink` 生效，修复项均为原生按钮/输入框；但未做完整的 Tab 顺序人工走查与焦点陷阱测试。
 6. **深色主题、英文界面**未纳入本轮 Lighthouse 基线（仅中文 + 浅色）。
 7. **既有测试失败**：`src/config/perf-p2-bundle.test.ts:120` 断言 `vite.config.ts` 含 `brotliCompress`，但配置已改为 gzip（两文件最后修改均为基线 commit `def1c84`，与本次改动无关）。未修改该断言，避免把既有口径问题混入 R14。
