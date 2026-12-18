@@ -64,6 +64,17 @@ n=682（AUC 0.8633 / Brier 0.1734 / ECE 0.1435），0.5 阈值只报出约一半
 **当前只登记学生/青年自报问卷人群**；非学生成人、临床人群、非英语人群均未验证，
 运行时以 `population_scope` 披露，详见 `docs/model-evaluation/POPULATION_EVIDENCE_MATRIX.md`。
 
+### 1.1 指标来源与口径边界（`0.8589` vs `0.8955`，不得混用）
+
+| 读数 | 数据 / 口径 | 可复算来源 | 使用边界 |
+|---|---|---|---|
+| F1=**0.8589** / AUC=0.9131 / Acc=0.8333 | 当前 v1.23 external 的**内部测试集** `data/processed/v1_23_external/test.csv`，n=4,318，阳性率 58.13%（TN=1406 / FP=402 / FN=318 / TP=2192） | `backend/scripts/modeling/verification_report/current_models_metrics.json` 与同名 `CURRENT_MODELS_REPORT.md`（生成时间 2026-09-07） | 本注册表 §1 的生产口径；对外引用时必须同时注明“内部测试集 + 学生自报人群” |
+| F1=**0.8955** / AUC=0.9174 / Acc=0.8811 | `docs/planning/P2_R15_CLINICAL_READINESS.md` §3.1 自述为“LogisticRegression（Mendeley PHQ-9 真实数据）”，基准 HEAD `f1c4b4e`（2026-10-19） | 该报告本身；**当前仓库内未找到可复算该字面量的产物** | 仅作 P2-R15 历史口径保留；不是 §1 的当前内部测试读数，也不得与 0.8589 拼成产品级指标 |
+
+两条读数的数据来源、评估切分与写作时点均不同：`0.8589` 来自当前注册表的内部测试集，
+`0.8955` 来自更早的 Mendeley PHQ-9 语境。二者**不强行统一**，也不互相替代；
+对外材料只引用 `0.8589` 并标注口径，历史 `0.8955` 仅在其原始文档语境中出现。
+
 ## 2. 论文模型（离线实验结论，不直接 serving）
 
 | 用途 | 模型 | 指标 | 备注 |

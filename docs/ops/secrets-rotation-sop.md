@@ -2,7 +2,7 @@
 
 > **关联任务**: SEC-C Secrets 管理 SOP
 > **创建日期**: 2026-07-03
-> **基线文档**: [SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md](../SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md)
+> **基线文档**: [SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md](../archive/2026-09/SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md)（已归档，仅供追溯）
 > **关联脚本**: [backend/scripts/rotate_pii_keys.py](../../backend/scripts/rotate_pii_keys.py)
 
 ---

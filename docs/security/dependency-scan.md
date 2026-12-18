@@ -2,7 +2,7 @@
 
 > **关联任务**: SEC-A 依赖项 SCA 扫描
 > **创建日期**: 2026-07-03
-> **基线文档**: [SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md](../SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md)
+> **基线文档**: [SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md](../archive/2026-09/SYSTEM_OPTIMIZATION_FOLLOWUP_PLAN.md)（已归档，仅供追溯）
 
 ---
 
