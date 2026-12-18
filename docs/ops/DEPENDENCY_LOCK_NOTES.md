@@ -284,3 +284,49 @@ pip-audit --requirement requirements.txt --requirement requirements-dev.txt --st
 
 **两个 lock 的最终状态**：`requirements.lock` 0 条、`requirements-dev.lock` 1 条
 （无修复版，已显式忽略）——即「漏洞清零」结论现在对**两个** lock 都成立。
+
+---
+
+## 8. R15：`requirements-dev.lock` 重生成（2026-12-18）
+
+> 前提更动：`safety` 已于 2026-12-02 从 `requirements-dev.txt` 移除（根因见该文件注释
+> 与 `dependency-scan.yml` 的 W1-5 说明），但 **lock 未随之重生成**，于是 §7.6 的
+> 「1 条无修复版」读数在 lock 上继续存在，并额外带出下述可安装性缺陷。
+
+### 8.1 实测缺陷（修复前）
+
+| 缺陷 | 证据 |
+|---|---|
+| lock 残留 `safety==3.8.1` 及其依赖树 25 个包 | `safety` / `safety-schemas` / `dparse` / `nltk` / `flask` / `flask-cors` / `flask-login` / `tqdm` / `pywin32` / `cryptography` / `pydantic` 等 |
+| **lock 在 Linux 上不可安装** | `uv pip install --dry-run -r requirements-dev.lock` → `pywin32==312 has no wheels with a matching platform tag (manylinux_2_41_x86_64)`；该包只由 safety 链引入 |
+| `.txt` 已声明但 lock 缺失 | `pytest-xdist>=3.6.0,<4.0.0`（CI `coverage.yml` 的 `-n auto` 依赖它） |
+| lock 携带与模型钉版冲突的 `joblib==1.6.0` | 由 `nltk` 引入，而生产钉版是 `joblib==1.5.3`（模型制品序列化版本） |
+| 漏洞 55 条公告 | 单次同口径读数: `filelock 3.32.7` 40 条（`CVE-2026-1129xx` 13 + `CVE-2026-144xxx` 27）、`pypdf 6.21.1` 10、`brotli 1.2.0` 2、`certifi 2026.7.22` 2、`black 26.10.0` 1。公告库会更新, 计数随时间变化, 但 5 个包与修复版本不变 |
+
+### 8.2 处置（保留既有钉位，只动必需项）
+
+```bash
+uv pip compile backend/requirements-dev.txt -o backend/requirements-dev.lock \
+  --python-version 3.11 --no-emit-index-url --index-url https://pypi.org/simple \
+  --upgrade-package filelock --upgrade-package black \
+  --upgrade-package brotli --upgrade-package certifi --upgrade-package pypdf
+```
+
+- 移除 25 个包（safety 依赖树），新增 `execnet==2.1.2` + `pytest-xdist==3.9.0`；
+- 补丁级安全升级：`filelock 3.32.7 → 4.6.2`、`certifi 2026.7.22 → 2026.11.20`、
+  `pypdf 6.21.1 → 6.21.4`、`black 26.10.0 → 26.12.0`、`brotli 1.2.0 → 1.2.1`；
+- 其余 88 个钉位**逐条未变**（`uv pip compile` 的「优先沿用既有钉位」语义已实测生效）；
+- `requirements-dev.txt` 同时补声明 `pyyaml>=6.0,<7.0`（6 个测试直接 `import yaml`）。
+
+### 8.3 复扫读数
+
+| 命令 | 结果 |
+|---|---|
+| `pip-audit -r requirements-dev.lock --no-deps` | `No known vulnerabilities found`（含 PYSEC-2026-3740，随 nltk 一并消失） |
+| `pip-audit -r requirements.lock --no-deps` | `No known vulnerabilities found`（未改动） |
+| `uv pip install --dry-run -r requirements-dev.lock` | 114 包全部可解析（Linux 可装） |
+| 声明一致性 | `requirements-dev.txt` 全部 21 条声明被 114 个钉位满足 |
+
+> 📌 **重生成口径不变**：仍然只比较 `==` 钉位行；本次 diff 的注释块变化
+> （`# via safety` 整段消失）属预期。
+

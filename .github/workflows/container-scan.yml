@@ -19,6 +19,14 @@ on:
     - cron: '0 3 * * 0'
   workflow_dispatch: # 支持手动触发
 
+# R15: 补齐 workflow 级默认最小权限。此前本文件只在各 job 上写 permissions,
+# 缺省时 job 继承仓库默认（可能是读写）, 新增 job 会静默拿到过宽权限。
+# job 级 permissions 会整体覆盖本默认值, 故以下三个 job 仍显式声明各自所需:
+#   scan-backend / scan-frontend -> contents:read + security-events:write (upload-sarif)
+#   notify-failure               -> issues:write（只调用 REST API, 不读仓库内容）
+permissions:
+  contents: read
+
 jobs:
   scan-backend:
     name: Scan Backend Image
@@ -29,7 +37,7 @@ jobs:
       # H-AUDIT-01: upload-sarif 需要 security-events write, 否则 "Resource not accessible by integration"
       security-events: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Docker Buildx
         # SEC-FIX (P2): 钉到 commit SHA, 防可变 tag 被劫持 (v3 -> 8d2750c)
@@ -122,13 +130,16 @@ jobs:
       - name: Upload SARIF report to GitHub Security tab
         if: always()
         # SEC-FIX (P2): 钉到 commit SHA (v4 -> ff2f1c6)
-        uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4
+        # R15: 原注释只写 "# v4", 而 codeql-action 并没有 v4 这个 tag (只有 v4.x.y),
+        #   无法据此回溯核对。该 SHA 经 `git ls-remote --tags` 复核对应 v4.38.3,
+        #   故注释补成可核对的完整版本号。
+        uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
         with:
           sarif_file: trivy-backend-results.sarif
 
       - name: Upload scan artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: trivy-backend-report
           path: trivy-backend-results.sarif
@@ -143,7 +154,7 @@ jobs:
       # H-AUDIT-01: upload-sarif 需要 security-events write
       security-events: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Docker Buildx
         # SEC-FIX (P2): 钉到 commit SHA (v3 -> 8d2750c)
@@ -172,13 +183,16 @@ jobs:
       - name: Upload SARIF report to GitHub Security tab
         if: always()
         # SEC-FIX (P2): 钉到 commit SHA (v4 -> ff2f1c6)
-        uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4
+        # R15: 原注释只写 "# v4", 而 codeql-action 并没有 v4 这个 tag (只有 v4.x.y),
+        #   无法据此回溯核对。该 SHA 经 `git ls-remote --tags` 复核对应 v4.38.3,
+        #   故注释补成可核对的完整版本号。
+        uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
         with:
           sarif_file: trivy-frontend-results.sarif
 
       - name: Upload scan artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: trivy-frontend-report
           path: trivy-frontend-results.sarif

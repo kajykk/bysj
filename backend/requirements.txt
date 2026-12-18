@@ -42,9 +42,15 @@ joblib==1.5.3
 # 上界 <0.29 是实测兼容区间（starlette TestClient 在 httpx 0.28 移除了 app= 参数）。
 httpx>=0.27.0,<0.29.0
 scipy>=1.11.0,<2.0.0
-tensorflow>=2.21.0,<3.0.0
-torch>=2.2.0,<3.0.0
-transformers>=5.3.0,<6.0.0
+# R15 (2026-12): 重型 ML 三件套与 requirements.lock 的部署版本对齐为硬钉。
+# 原因: 此前只写下限（torch>=2.2.0 / tensorflow>=2.21.0 / transformers>=5.3.0），
+#   Dockerfile 按 lock 装 2.14.1 / 2.21.0 / 5.18.0，而 CI 与本地按 .txt 现场解析，
+#   可能解析出与镜像不同的版本 —— 同一份模型制品在两套环境里跑不同推理栈。
+# 升级纪律与 scikit-learn / joblib 相同: 先重跑模型回归（predict 对拍 + 阈值回归），
+#   再同步改本文件与 requirements.lock，不得只改一处。
+tensorflow==2.21.0
+torch==2.14.1
+transformers==5.18.0
 shap>=0.45.0,<0.52.0
 statsmodels>=0.14.0,<0.16.0
 # 2026-11: 双语 TF-IDF 的 pickle by-reference tokenizer 运行期硬依赖，
@@ -54,6 +60,11 @@ numpy>=1.26.4,<3.0.0
 pandas>=2.1.4,<4.0.0
 openpyxl>=3.1.2,<4.0.0
 reportlab>=4.1.0,<6.0.0
+# R15: app/services/file_security_service.py 在运行期 `from PIL import Image` 做
+# EXIF 剥离, 但此前只靠 reportlab 传递提供 Pillow —— 顶层未声明。传递依赖一旦
+# 断开（reportlab 换渲染后端）就是运行期 ImportError, 故此处补齐直接声明。
+# 下限取 requirements.in 既有值, 上界取 lock 当前钉位（13.0.0）的下一主版本。
+pillow>=10.0.0,<14.0.0
 python-dotenv>=1.0.1,<2.0.0
 slowapi>=0.1.9,<0.2.0
 python-magic>=0.4.27,<0.5.0
