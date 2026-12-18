@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
+import { mount } from '@vue/test-utils'
+import { useBreakpoint } from './useBreakpoint'
 
 /**
  * useBreakpoint 组合式函数单元测试
@@ -64,8 +67,7 @@ const getChartHeight = (width: number): number => {
   return 400
 }
 
-describe('useBreakpoint - T-FE-005 移动端基础体验', () => {
-  describe('1. 断点阈值计算', () => {
+describe('useBreakpoint - T-FE-005 移动端基础体验', () => {  describe('1. 断点阈值计算', () => {
     it('宽度 0 应为 xs', () => {
       expect(calculateBreakpoint(0)).toBe('xs')
     })
@@ -196,5 +198,35 @@ describe('useBreakpoint - T-FE-005 移动端基础体验', () => {
       expect(calculateBreakpoint(1440)).toBe('xxl')
       expect(isDesktop(1440)).toBe(true)
     })
+  })
+})
+
+describe('useBreakpoint - R14 挂载后校准真实视口', () => {
+  it('setup 读到布局视口 980、挂载后 innerWidth 已变 375 时应判定为移动端', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    let reads = 0
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      get: () => (reads++ === 0 ? 980 : 375),
+    })
+
+    let api: ReturnType<typeof useBreakpoint> | null = null
+    const Probe = defineComponent({
+      setup() {
+        api = useBreakpoint()
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(Probe)
+    await nextTick()
+
+    expect(api).not.toBeNull()
+    // 改前只在 resize 事件里更新；移动端 meta viewport 生效不触发 resize，
+    // isMobile 会停留在 false（分页等桌面布局在小屏溢出）。
+    expect(api!.width.value).toBe(375)
+    expect(api!.isMobile.value).toBe(true)
+
+    wrapper.unmount()
+    if (original) Object.defineProperty(window, 'innerWidth', original)
   })
 })

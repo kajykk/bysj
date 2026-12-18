@@ -39,6 +39,7 @@
         :percentage="activeIntervention.plan.progress"
         :stroke-width="10"
         class="intervention-progress"
+        :aria-label="t('common.progressAria', { label: t('userIntervention.progressLabel'), percent: activeIntervention.plan.progress })"
       />
       <div class="stat-row">
         <span class="stat-label">{{ t('userDashboard.todayTasksLabel') }}</span>

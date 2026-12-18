@@ -51,10 +51,9 @@
           <div
             class="user-avatar"
             :data-role="currentRole"
+            :data-initials="userInitials"
             aria-hidden="true"
-          >
-            {{ userInitials }}
-          </div>
+          />
           <div class="user-meta">
             <div class="user-name">
               {{ userName }}
@@ -235,6 +234,13 @@ function handleCommand(command: string) {
   text-transform: uppercase;
   flex-shrink: 0;
   transition: background var(--transition-fast) var(--transition-timing);
+}
+
+/* R14 a11y：首字母改用 CSS 生成内容。头像本身是装饰（aria-hidden），
+   但真实文本节点会被 axe 的 label-content-name-mismatch 计入「可见文本」，
+   与 user-chip 的 aria-label 对不上；生成内容不进入可见文本比对。 */
+.user-avatar::before {
+  content: attr(data-initials);
 }
 
 /* 角色色差异化 - 保持品牌主色不变,仅头像背景差异 */

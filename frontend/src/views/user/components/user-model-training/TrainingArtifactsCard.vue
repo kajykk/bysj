@@ -66,4 +66,16 @@ const { t } = useI18n()
 .compact-desc :deep(.el-descriptions__label) {
   width: 120px;
 }
+
+/* R14 移动端修复：模型制品是长路径（无空格），单元格不换行会把表格撑到 418px，
+   在 375px 屏溢出容器。允许内容断行并收敛标签列宽。 */
+.compact-desc :deep(.el-descriptions__content) {
+  word-break: break-all;
+}
+
+@media (max-width: 768px) {
+  .compact-desc :deep(.el-descriptions__label) {
+    width: 92px;
+  }
+}
 </style>

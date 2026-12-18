@@ -25,6 +25,7 @@
         {{ t('common.selectedCount', { count: selectedCount }) }}
       </span>
       <el-pagination
+        ref="pagerRef"
         background
         :layout="paginationLayout"
         :total="total"
@@ -39,10 +40,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 // RSP-P3-09 修复：复用全局断点监听，小屏切换精简分页 layout，避免 375px 屏挤压
 import { useBreakpoint } from '@/composables/useBreakpoint'
+import { labelPageSizeSelect } from '@/utils/paginationA11y'
 
 const props = defineProps<{
   loading: boolean
@@ -76,6 +78,7 @@ const handleSelectionChange = (rows: unknown[]) => {
 }
 
 const tableRef = ref()
+const pagerRef = ref()
 const highlightedRows = ref<Set<string | number>>(new Set())
 // P1-D-9 修复：将 observer 和 timers 提升到组件作用域，便于卸载时清理
 let mutationObserver: MutationObserver | null = null
@@ -128,7 +131,15 @@ watch(() => props.data, (newData, oldData) => {
   })
 })
 
+// R14 a11y：断点切换会重建分页内部节点（sizes 出现/消失），需重新补标签
+watch(paginationLayout, () => {
+  nextTick(() => labelPageSizeSelect(pagerRef.value, t('common.pageSizeAria')))
+})
+
 onMounted(() => {
+  // R14 a11y：分页内置「每页条数」下拉无可访问名（Element Plus 未暴露对应属性）
+  nextTick(() => labelPageSizeSelect(pagerRef.value, t('common.pageSizeAria')))
+
   if (props.tableKey && tableRef.value) {
     const savedWidths = localStorage.getItem(`table_widths_${props.tableKey}`)
     if (savedWidths) {

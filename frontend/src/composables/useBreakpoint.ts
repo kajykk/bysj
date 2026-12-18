@@ -29,6 +29,10 @@ export function useBreakpoint() {
   let unsubscribe: (() => void) | null = null
 
   onMounted(() => {
+    // R14 修复：移动端首次渲染时 window.innerWidth 可能仍是布局视口宽度（980），
+    // 待 meta viewport 生效后不再触发 resize，导致 isMobile 恒为 false（小屏仍渲染
+    // 桌面分页等）。挂载后立即校准一次，再订阅 resize。
+    updateWidth()
     unsubscribe = subscribeResize(updateWidth)
   })
 

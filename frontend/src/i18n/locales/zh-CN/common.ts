@@ -24,6 +24,10 @@ confirm: '确认',
     query: '查询',
     // ISS-087 修复：PageTable 选中行数显示
     selectedCount: '已选 {count} 项',
+    // R14 a11y：进度条可访问名（el-progress 无内置 label，需调用方传入）
+    progressAria: '{label}：{percent}%',
+    // R14 a11y：分页「每页条数」下拉可访问名
+    pageSizeAria: '每页条数',
     exportSuccess: '导出成功',
     exportFailed: '导出失败',
     exportPdf: '导出 PDF',
@@ -115,6 +119,7 @@ appTitle: '心理预警平台',
     newWarningCount: '有 {count} 条新预警，点击查看',
     unreadCount: '{count} 条未读',
     userMenuAria: '{name}，{role}，点击打开用户菜单',
+    breadcrumbAria: '面包屑导航',
     userMenuSettings: '个人设置',
     userMenuTheme: '切换主题',
     userMenuOnboarding: '查看新手引导',

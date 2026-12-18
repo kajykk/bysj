@@ -215,11 +215,12 @@
       </el-table>
 
       <el-pagination
+        ref="pagerRef"
         v-model:current-page="page"
         v-model:page-size="pageSize"
         :total="total"
         :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
+        :layout="paginationLayout"
         class="pagination"
         @current-change="loadAccounts"
         @size-change="handleSizeChange"
@@ -242,7 +243,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { adminAccountsApi, type AccountRole, type AdminAccount } from '@/api/adminAccounts'
@@ -250,9 +251,21 @@ import { useAuthStore } from '@/stores/auth'
 import { normalizeHttpErrorInfo } from '@/utils/httpError'
 import AccountCreateDialog from './accounts/AccountCreateDialog.vue'
 import AccountResetPasswordDialog from './accounts/AccountResetPasswordDialog.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import { labelPageSizeSelect } from '@/utils/paginationA11y'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+const { isMobile } = useBreakpoint()
+const pagerRef = ref()
+// R14：小屏去掉 total/sizes/jumper，避免分页在 375px 横向溢出
+const paginationLayout = computed(() =>
+  isMobile.value ? 'prev, pager, next' : 'total, sizes, prev, pager, next, jumper'
+)
+const applyPagerA11y = () => {
+  nextTick(() => labelPageSizeSelect(pagerRef.value, t('common.pageSizeAria')))
+}
+watch(paginationLayout, applyPagerA11y)
 const isSuperAdmin = computed(() => auth.role === 'super_admin')
 const accounts = ref<AdminAccount[]>([])
 const total = ref(0)
@@ -400,7 +413,10 @@ function handleResetSuccess() {
   void loadAccounts()
 }
 
-onMounted(loadAccounts)
+onMounted(() => {
+  loadAccounts()
+  applyPagerA11y()
+})
 </script>
 
 <style scoped lang="scss">

@@ -190,6 +190,8 @@ title: 'Model Training Console',
     statScriptDesc: 'Built-in',
     consoleAlert: 'Quickly inspect training artifacts, copy paths, jump to the prediction page, and present a unified demo entry for defense.',
     activeJobTitle: 'Active Training Job',
+    // R14 a11y: accessible name for the training progress bar
+    progressAria: 'Training progress',
     colJobId: 'Job ID',
     colStage: 'Stage',
     colMessage: 'Message',
@@ -681,6 +683,9 @@ tabReport: 'Overview Report',
   },
   riskReport: {
 scoreLabel: 'Overview Score',
+    // R14 a11y: accessible names for the dashboard / factor weight progress bars
+    scoreAria: 'Risk overview score {score} points',
+    factorImportanceAria: 'Weight share of factor "{factor}"',
     needsReview: 'Manual Review Required',
     crisisOverride: 'Crisis Expression Override',
     trend: 'Trend: ',

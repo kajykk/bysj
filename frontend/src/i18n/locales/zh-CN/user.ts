@@ -190,6 +190,8 @@ title: '模型训练控制台',
     statScriptDesc: '系统内置',
     consoleAlert: '这里用于快速查看训练产物、复制路径、跳转预测页面，并为答辩提供统一展示入口。',
     activeJobTitle: '当前训练任务',
+    // R14 a11y：训练进度条可访问名
+    progressAria: '训练进度',
     colJobId: '任务 ID',
     colStage: '阶段',
     colMessage: '消息',
@@ -681,6 +683,9 @@ tabReport: '概览报告',
   },
   riskReport: {
 scoreLabel: '概览分',
+    // R14 a11y：仪表盘/因子权重进度条的可访问名
+    scoreAria: '风险概览分 {score} 分',
+    factorImportanceAria: '因子「{factor}」的权重占比',
     needsReview: '需要人工审核',
     crisisOverride: '危机表达覆盖',
     trend: '趋势：',

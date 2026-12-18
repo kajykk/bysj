@@ -49,6 +49,7 @@
             :percentage="review.risk_score"
             :color="getRiskScoreColor(review.risk_score)"
             :stroke-width="16"
+            :aria-label="t('common.progressAria', { label: t('counselorReviews.detailColRiskScore'), percent: review.risk_score })"
           />
         </el-descriptions-item>
         <el-descriptions-item :label="t('counselorReviews.detailColRiskLevel')">

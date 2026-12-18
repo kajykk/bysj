@@ -22,7 +22,7 @@ if (!USER_CREDENTIALS.password || !ADMIN_CREDENTIALS.password) {
   process.exit(1);
 }
 
-// 5 张核心截图配置
+// 核心截图配置（R14 补充 M1 新增页面）
 const SCREENSHOTS = [
   { name: '01-user-dashboard',     url: '/user/dashboard',      desc: '用户仪表盘',         creds: USER_CREDENTIALS },
   { name: '02-risk-assessment',     url: '/user/risk',           desc: '多模态风险评估',     creds: USER_CREDENTIALS },
@@ -30,6 +30,9 @@ const SCREENSHOTS = [
   // R04：模型训练/实验为管理员内部工具，入口迁移到 /admin/model-training
   { name: '04-model-training',      url: '/admin/model-training', desc: 'ML 训练与实验中心',  creds: ADMIN_CREDENTIALS },
   { name: '05-report-center',       url: '/user/assessments',    desc: '评估报告中心',       creds: USER_CREDENTIALS },
+  // R14（M1）：管理端内容治理与运营看板
+  { name: '06-content-governance',  url: '/admin/content-governance', desc: '内容治理',     creds: ADMIN_CREDENTIALS },
+  { name: '07-ops-dashboard',       url: '/admin/ops-dashboard',      desc: '运营看板',     creds: ADMIN_CREDENTIALS },
 ];
 
 async function ensureDir(p) {

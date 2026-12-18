@@ -176,4 +176,19 @@ withDefaults(
   margin-top: auto;
   padding-top: var(--spacing-sm);
 }
+
+/* R14 移动端修复：标题 + 右侧操作区在 375px 会被挤到只剩几十像素，
+   header-extra（输入框 + 按钮）因此逐字换行（如内容治理页的竖排标签）。
+   小屏改为上下两行，操作区独占整行。 */
+@media (max-width: 768px) {
+  .bento-cell__head--split {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .bento-cell__actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
 </style>

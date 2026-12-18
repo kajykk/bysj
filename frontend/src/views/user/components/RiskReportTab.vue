@@ -20,6 +20,7 @@
                 :percentage="report.risk_score"
                 :color="scoreColor"
                 :width="140"
+                :aria-label="t('riskReport.scoreAria', { score: report.risk_score })"
               >
                 <template #default="{ percentage }">
                   <div class="dashboard-score">
@@ -157,9 +158,10 @@
               >
                 <template #default="{ row }">
                   <el-progress
-                    :percentage="Math.min(row.importance * 100, 100)"
+                    :percentage="factorPercent(row)"
                     :show-text="false"
                     :stroke-width="8"
+                    :aria-label="t('riskReport.factorImportanceAria', { factor: featureLabel(row.feature) })"
                   />
                 </template>
               </el-table-column>
@@ -294,6 +296,16 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+/**
+ * R14 a11y：el-progress 的 percentage 若为 NaN，会渲染 aria-valuenow="NaN"
+ * （Lighthouse aria-valid-attr-value 失败）。这里对权重做有限值兜底与区间钳制。
+ */
+function factorPercent(row: ReportFactor): number {
+  const raw = Number(row.importance) * 100
+  if (!Number.isFinite(raw)) return 0
+  return Math.min(Math.max(Math.round(raw), 0), 100)
+}
 
 const severityLabelText = computed(() => {
   if (!props.report) return ''
